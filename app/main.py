@@ -6,10 +6,12 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.errors import AppError, add_error_handlers
 from app.routes_auth import router as auth_router
+from app.routes_restaurants import router as restaurants_router
 
 app = FastAPI(title="Twiggy Genie")
 add_error_handlers(app)
 app.include_router(auth_router)
+app.include_router(restaurants_router)
 
 
 @app.get("/health")
