@@ -39,6 +39,7 @@ class Token(Base):
     token_hash: Mapped[str] = mapped_column(String, unique=True)  # never the token itself
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # created_at + 30 days
 
 
 class Restaurant(Base):

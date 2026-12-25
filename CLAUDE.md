@@ -114,7 +114,7 @@ CONFIRMATION_INVALID, CONFIRMATION_EXPIRED, NOT_FOUND.
 
 ## Chunks (tick when done)
 - [x] 1. Dataset check, tables, seed script
-- [ ] 2. Signup, login, tokens, eval token
+- [x] 2. Signup, login, tokens, eval token
 - [ ] 3. Search, ETA, menu
 - [ ] 4. Cart, order status, first deploy
 - [ ] 5. policy.py, preview, confirmation id, place order
