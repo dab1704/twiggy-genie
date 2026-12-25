@@ -27,7 +27,7 @@ def _whole_quantity(value) -> int:
     return value
 
 
-def _lock_cart(session: Session, user: User) -> Cart:
+def lock_cart(session: Session, user: User) -> Cart:
     """Get the user's cart (making it if needed) and lock its row until commit or rollback."""
     cart = session.scalar(select(Cart).where(Cart.user_id == user.id).with_for_update())
     if cart is None:
@@ -73,7 +73,7 @@ def add_item(session: Session, user: User, dish_id: str, quantity=1) -> dict:
     if problem:
         raise AppError(problem[0], problem[1])
 
-    cart = _lock_cart(session, user)
+    cart = lock_cart(session, user)
     if cart.restaurant_id is not None and cart.restaurant_id != restaurant.id:
         session.rollback()
         raise AppError(
@@ -110,7 +110,7 @@ def set_quantity(session: Session, user: User, dish_id: str, quantity) -> dict:
     if wanted < 0 or wanted > MAX_QUANTITY:
         raise AppError("QUANTITY_INVALID", f"Quantity must be 0 (remove) or 1 to {MAX_QUANTITY}")
 
-    cart = _lock_cart(session, user)
+    cart = lock_cart(session, user)
     line = _line(session, cart, dish_id) if isinstance(dish_id, str) else None
     if line is None:
         session.rollback()
@@ -133,12 +133,17 @@ def set_quantity(session: Session, user: User, dish_id: str, quantity) -> dict:
     return view_cart(session, user)
 
 
-def clear_cart(session: Session, user: User) -> dict:
-    cart = _lock_cart(session, user)
+def empty_cart(session: Session, cart: Cart) -> None:
+    """Remove every line and forget the restaurant. Does not commit: the caller decides when."""
     for line in session.scalars(select(CartItem).where(CartItem.cart_id == cart.id)):
         session.delete(line)
     cart.restaurant_id = None
     _touch(cart)
+    session.flush()
+
+
+def clear_cart(session: Session, user: User) -> dict:
+    empty_cart(session, lock_cart(session, user))
     session.commit()
     return view_cart(session, user)
 

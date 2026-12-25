@@ -100,8 +100,10 @@ class Confirmation(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     cart_hash: Mapped[str] = mapped_column(String)  # hash of the exact cart that was previewed
     total: Mapped[int] = mapped_column(Integer)
+    budget_limit: Mapped[int | None] = mapped_column(Integer)  # lower of profile budget and max_total; None = no limit
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # created_at + 10 minutes
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # replaced by a newer preview
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set when an order is made
 
 
