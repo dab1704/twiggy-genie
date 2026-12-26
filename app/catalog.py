@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.eta import eta_breakdown, haversine_km
 from app.errors import AppError
+from app.ids import is_text_id
 from app.models import Dish, Restaurant, User
 from app.policy import check_dish, untracked_allergens
 
@@ -137,7 +138,7 @@ def get_menu(session: Session, user: User, restaurant_id: str) -> dict:
     Only unknown ids are NOT_FOUND. delivers_to_you is true only when the restaurant is in the user's city.
     The ETA is given only for restaurants that deliver to the user.
     """
-    r = session.get(Restaurant, restaurant_id)
+    r = session.get(Restaurant, restaurant_id) if is_text_id(restaurant_id) else None
     if r is None:
         raise AppError("NOT_FOUND", "Restaurant not found")
 

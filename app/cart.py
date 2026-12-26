@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.catalog import require_location
 from app.errors import AppError
 from app.eta import eta_breakdown, haversine_km
+from app.ids import is_text_id
 from app.models import Cart, CartItem, Dish, Restaurant, User
 from app.policy import check_dish
 
@@ -61,7 +62,7 @@ def add_item(session: Session, user: User, dish_id: str, quantity=1) -> dict:
     location we cannot tell which city the user is in.)
     """
     require_location(user)
-    dish = session.get(Dish, dish_id) if isinstance(dish_id, str) else None
+    dish = session.get(Dish, dish_id) if is_text_id(dish_id) else None
     if dish is None:
         raise AppError("NOT_FOUND", "Dish not found")
     restaurant = session.get(Restaurant, dish.restaurant_id)
@@ -111,7 +112,7 @@ def set_quantity(session: Session, user: User, dish_id: str, quantity) -> dict:
         raise AppError("QUANTITY_INVALID", f"Quantity must be 0 (remove) or 1 to {MAX_QUANTITY}")
 
     cart = lock_cart(session, user)
-    line = _line(session, cart, dish_id) if isinstance(dish_id, str) else None
+    line = _line(session, cart, dish_id) if is_text_id(dish_id) else None
     if line is None:
         session.rollback()
         raise AppError("NOT_FOUND", "That dish is not in your cart")
@@ -174,7 +175,9 @@ def view_cart(session: Session, user: User) -> dict:
     ]
     total = sum(item["line_total"] for item in items)
 
-    restaurant = session.get(Restaurant, cart.restaurant_id) if cart is not None and cart.restaurant_id else None
+    # No lines means an empty cart, even if the cart row still names a restaurant
+    # (another request may have cleared the cart between our two queries).
+    restaurant = session.get(Restaurant, cart.restaurant_id) if cart is not None and cart.restaurant_id and rows else None
     problems = []
     eta = None
     if restaurant is not None:

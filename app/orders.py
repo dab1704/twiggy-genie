@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.errors import AppError
+from app.ids import is_order_id
 from app.models import Order, OrderItem, Restaurant, User
 from app.order_status import CAN_CANCEL, order_status, timeline
 
@@ -64,7 +65,9 @@ def list_orders(session: Session, user: User) -> dict:
 
 
 def get_order(session: Session, user: User, order_id: int) -> dict:
-    order = session.scalar(select(Order).where(Order.id == order_id, Order.user_id == user.id))
+    order = None
+    if is_order_id(order_id):  # a huge number would crash the database, so it is simply "not found"
+        order = session.scalar(select(Order).where(Order.id == order_id, Order.user_id == user.id))
     if order is None:
         raise AppError("NOT_FOUND", "Order not found")
     return _detail(session, order, datetime.now(timezone.utc))
@@ -72,7 +75,9 @@ def get_order(session: Session, user: User, order_id: int) -> dict:
 
 def cancel_order(session: Session, user: User, order_id: int) -> dict:
     """Cancel while PLACED or ACCEPTED. The row is locked so a double cancel cannot both succeed."""
-    order = session.scalar(select(Order).where(Order.id == order_id, Order.user_id == user.id).with_for_update())
+    order = None
+    if is_order_id(order_id):
+        order = session.scalar(select(Order).where(Order.id == order_id, Order.user_id == user.id).with_for_update())
     if order is None:
         raise AppError("NOT_FOUND", "Order not found")
     now = datetime.now(timezone.utc)

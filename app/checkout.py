@@ -18,6 +18,7 @@ from app import cart as cart_logic
 from app import orders as order_logic
 from app.catalog import require_location
 from app.errors import AppError
+from app.ids import is_text_id
 from app.models import Confirmation, Order, OrderItem, User, now_utc
 
 CONFIRMATION_LIFETIME = timedelta(minutes=10)
@@ -138,7 +139,7 @@ def preview_order(session: Session, user: User, max_total=None) -> dict:
 def _find_confirmation(session: Session, user: User, confirmation_id) -> Confirmation:
     """Lock the confirmation row. Unknown ids and other users' ids give the same answer."""
     found = None
-    if isinstance(confirmation_id, str) and 0 < len(confirmation_id) <= 200:
+    if is_text_id(confirmation_id):
         found = session.scalar(
             select(Confirmation).where(Confirmation.id == confirmation_id, Confirmation.user_id == user.id).with_for_update()
         )
