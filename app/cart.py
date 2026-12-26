@@ -54,6 +54,23 @@ def _forget_restaurant_if_empty(session: Session, cart: Cart) -> None:
         cart.restaurant_id = None
 
 
+def _check_can_order(session: Session, user: User, dish: Dish) -> Restaurant:
+    """The checks for putting more of a dish in the cart. add_item and set_quantity both use this.
+
+    In this order: NO_ADDRESS, OUT_OF_AREA, RESTAURANT_CLOSED, check_dish (diet and allergens).
+    """
+    require_location(user)
+    restaurant = session.get(Restaurant, dish.restaurant_id)
+    if restaurant.city != user.city:
+        raise AppError("OUT_OF_AREA", f"{restaurant.name} does not deliver to {user.city}")
+    if not restaurant.is_open:
+        raise AppError("RESTAURANT_CLOSED", f"{restaurant.name} is closed right now")
+    problem = check_dish(user, dish)
+    if problem:
+        raise AppError(problem[0], problem[1])
+    return restaurant
+
+
 def add_item(session: Session, user: User, dish_id: str, quantity=1) -> dict:
     """Add a dish. Adding the same dish again increases its quantity.
 
@@ -65,14 +82,7 @@ def add_item(session: Session, user: User, dish_id: str, quantity=1) -> dict:
     dish = session.get(Dish, dish_id) if is_text_id(dish_id) else None
     if dish is None:
         raise AppError("NOT_FOUND", "Dish not found")
-    restaurant = session.get(Restaurant, dish.restaurant_id)
-    if restaurant.city != user.city:
-        raise AppError("OUT_OF_AREA", f"{restaurant.name} does not deliver to {user.city}")
-    if not restaurant.is_open:
-        raise AppError("RESTAURANT_CLOSED", f"{restaurant.name} is closed right now")
-    problem = check_dish(user, dish)
-    if problem:
-        raise AppError(problem[0], problem[1])
+    restaurant = _check_can_order(session, user, dish)
 
     cart = lock_cart(session, user)
     if cart.restaurant_id is not None and cart.restaurant_id != restaurant.id:
@@ -104,8 +114,8 @@ def add_item(session: Session, user: User, dish_id: str, quantity=1) -> dict:
 def set_quantity(session: Session, user: User, dish_id: str, quantity) -> dict:
     """Set a line to exactly this quantity. 0 removes the line.
 
-    Raising a quantity is the same as adding, so the food-safety check runs again for it.
-    Lowering or removing always works, even for a dish that has become unsafe.
+    Raising a quantity is the same as adding, so location, city, restaurant open and food safety
+    are all checked again for it. Lowering or removing always works.
     """
     wanted = _whole_quantity(quantity)
     if wanted < 0 or wanted > MAX_QUANTITY:
@@ -118,10 +128,11 @@ def set_quantity(session: Session, user: User, dish_id: str, quantity) -> dict:
         raise AppError("NOT_FOUND", "That dish is not in your cart")
 
     if wanted > line.quantity:
-        problem = check_dish(user, session.get(Dish, line.dish_id))
-        if problem:
+        try:
+            _check_can_order(session, user, session.get(Dish, line.dish_id))
+        except AppError:
             session.rollback()
-            raise AppError(problem[0], problem[1])
+            raise
 
     if wanted == 0:
         session.delete(line)

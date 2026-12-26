@@ -412,3 +412,42 @@ def test_two_restaurants_at_the_same_time_only_one_wins(client, engine):
     with Session(engine) as session:
         view = cart_logic.view_cart(session, session.get(User, user_id))
     assert len(view["items"]) == 1  # one restaurant only
+
+
+# ---------- raising a quantity re-checks location, city and restaurant open ----------
+
+def set_qty(client, headers, dish_id, quantity):
+    return client.put(f"/api/cart/items/{dish_id}", headers=headers, json={"quantity": quantity})
+
+
+def test_cannot_raise_after_the_restaurant_closes_but_can_lower(client, engine):
+    headers = make_user(client)
+    add(client, headers, DISH_A1["id"], 2)
+    with Session(engine) as s:
+        s.get(Restaurant, REST_A["id"]).is_open = False
+        s.commit()
+    try:
+        assert code(set_qty(client, headers, DISH_A1["id"], 3)) == "RESTAURANT_CLOSED"
+        assert cart(client, headers)["items"][0]["quantity"] == 2
+        assert set_qty(client, headers, DISH_A1["id"], 1).status_code == 200
+        assert set_qty(client, headers, DISH_A1["id"], 0).status_code == 200
+    finally:
+        with Session(engine) as s:
+            s.get(Restaurant, REST_A["id"]).is_open = True
+            s.commit()
+
+
+def test_cannot_raise_after_moving_city(client):
+    headers = make_user(client)
+    add(client, headers, DISH_A1["id"])
+    client.put("/api/me", headers=headers, json={"city": "Mumbai"})
+    assert code(set_qty(client, headers, DISH_A1["id"], 2)) == "OUT_OF_AREA"
+    assert cart(client, headers)["items"][0]["quantity"] == 1
+
+
+def test_cannot_raise_without_an_address(client):
+    headers = make_user(client)
+    add(client, headers, DISH_A1["id"])
+    client.put("/api/me", headers=headers, json={"address": ""})
+    assert code(set_qty(client, headers, DISH_A1["id"], 2)) == "NO_ADDRESS"
+    assert cart(client, headers)["items"][0]["quantity"] == 1

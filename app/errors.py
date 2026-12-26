@@ -23,6 +23,7 @@ STATUS = {
     "EMAIL_TAKEN": 409,
     "INVALID_INPUT": 422,
     "RATE_LIMITED": 429,
+    "BUSY": 409,  # the chat is still answering your last message
     # Two extra codes so that even our own failures keep the same format:
     "INTERNAL_ERROR": 500,
     "UNAVAILABLE": 503,

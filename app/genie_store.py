@@ -1,0 +1,89 @@
+"""Genie's memory, all in the database, so a restart loses nothing.
+
+Each function opens its own short session, so no connection is held while we wait for a model.
+"""
+from datetime import timedelta
+
+from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db import get_engine
+from app.models import ChatMessage, ChatSession, LLMCall, now_utc
+
+# Longer than the slowest possible message. If the server dies mid-message, the chat frees itself after this.
+BUSY_FOR = timedelta(minutes=4)
+
+
+def open_session() -> Session:
+    """Tests replace this function so the chat uses the test database."""
+    return Session(get_engine())
+
+
+def claim(user_id: int) -> bool:
+    """Mark this user's chat as busy. False if a message is already being handled."""
+    with open_session() as session:
+        if session.get(ChatSession, user_id) is None:
+            session.add(ChatSession(user_id=user_id, state="BROWSING", data={}))
+            try:
+                session.commit()
+            except IntegrityError:  # another request made it first
+                session.rollback()
+        # One UPDATE that checks and sets together, so two requests cannot both win.
+        result = session.execute(
+            update(ChatSession)
+            .where(ChatSession.user_id == user_id,
+                   or_(ChatSession.busy_until.is_(None), ChatSession.busy_until < now_utc()))
+            .values(busy_until=now_utc() + BUSY_FOR)
+        )
+        session.commit()
+        return result.rowcount == 1
+
+
+def release(user_id: int) -> None:
+    with open_session() as session:
+        session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(busy_until=None))
+        session.commit()
+
+
+def load(user_id: int) -> tuple[str, dict]:
+    """(state, data)."""
+    with open_session() as session:
+        chat = session.get(ChatSession, user_id)
+        return (chat.state, dict(chat.data)) if chat else ("BROWSING", {})
+
+
+def save(user_id: int, state: str, data: dict) -> None:
+    with open_session() as session:
+        session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(state=state, data=data))
+        session.commit()
+
+
+def add_message(user_id: int, role: str, content: str) -> None:
+    with open_session() as session:
+        session.add(ChatMessage(user_id=user_id, role=role, content=content))
+        session.commit()
+
+
+def messages(user_id: int, last: int = 100) -> list[dict]:
+    with open_session() as session:
+        rows = session.scalars(
+            select(ChatMessage).where(ChatMessage.user_id == user_id).order_by(ChatMessage.id.desc()).limit(last)
+        ).all()
+        return [{"role": m.role, "content": m.content, "created_at": m.created_at.isoformat()} for m in reversed(rows)]
+
+
+def reset(user_id: int) -> None:
+    """Forget the chat and any pending confirmation. The cart and orders are not touched."""
+    with open_session() as session:
+        session.execute(delete(ChatMessage).where(ChatMessage.user_id == user_id))
+        session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(state="BROWSING", data={}))
+        session.commit()
+
+
+def record_llm_calls(user_id: int, records: list[dict]) -> None:
+    if not records:
+        return
+    with open_session() as session:
+        session.add_all([LLMCall(user_id=user_id, **record) for record in records])
+        session.commit()

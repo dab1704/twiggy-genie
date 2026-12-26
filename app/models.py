@@ -136,3 +136,39 @@ class OrderItem(Base):
     name: Mapped[str] = mapped_column(String)  # snapshot
     unit_price: Mapped[int] = mapped_column(Integer)  # snapshot
     quantity: Mapped[int] = mapped_column(Integer)
+
+
+# ---------- Genie, the chat agent ----------
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)  # one chat per user
+    state: Mapped[str] = mapped_column(String, default="BROWSING")  # BROWSING, CART, AWAITING_CONFIRM, ORDERED
+    data: Mapped[dict] = mapped_column(JSON, default=dict)  # pending confirmation id, last dishes seen, ...
+    busy_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set while a message is handled
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    role: Mapped[str] = mapped_column(String)  # user or assistant
+    content: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class LLMCall(Base):
+    """One row per call to a model, for the evals. No message text and no keys are stored."""
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    model: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String)  # HTTP status, "timeout" or "error"
+    prompt_tokens: Mapped[int] = mapped_column(Integer)
+    completion_tokens: Mapped[int] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
