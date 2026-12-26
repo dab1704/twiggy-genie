@@ -27,5 +27,11 @@ export default function Genie({ state = "idle", ticket, onReady, food, className
   useEffect(() => { if (ticket) genie.current?.setTicket(ticket); }, [ticket?.title, ticket?.total, ticket?.items]);
   useEffect(() => { genie.current?.setState(state); }, [state]);
 
-  return <canvas ref={canvas} className={`genie ${ready ? "ready" : ""} ${className}`} role="img" aria-label="Genie, a friendly steel tiffin box" />;
+  // Until the 3D is ready, or if this browser has none, a still picture stands in.
+  return (
+    <div className={`genie ${ready ? "ready" : ""} ${className}`} role="img" aria-label="Genie, a friendly steel tiffin box">
+      <img src="/assets/genie.webp" alt="" />
+      <canvas ref={canvas} />
+    </div>
+  );
 }
