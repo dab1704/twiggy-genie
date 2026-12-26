@@ -25,7 +25,8 @@ export function createFood(THREE, scene) {
   // ---------- the vada pav ----------
   const pav = new THREE.Group(); scene.add(pav);
   const layer = (y, gap) => { const g = new THREE.Group(); g.userData = { y, gap }; pav.add(g); return g; };
-  const base = layer(-0.72, -1.25), green = layer(-0.4, -0.72), vada = layer(0.02, -0.1), red = layer(0.45, 0.62), top = layer(0.56, 1.25);
+  // From the bottom: bread, fried potato vada, green chutney, red chutney with onion, bread.
+  const base = layer(-0.72, -1.25), vada = layer(-0.12, -0.42), green = layer(0.34, -0.28), red = layer(0.46, 0.62), top = layer(0.56, 1.25);
   mesh(sculpt(72, (x, y, z, n) => [square(x, 0.8) * 1.42, Math.max(-0.7, y) * 0.42 * (y > 0 ? 0.5 : 1) + n * 0.008, square(z, 0.8) * 1.3],
     (x, y, z, n) => (y > 0.25 ? crumb : mix(gold, crust, -y * 0.9 + n * 0.12))), bread, base);
   mesh(sculpt(96, (x, y, z, n) => [square(x, 0.8) * 1.45, (y > 0 ? y ** 0.85 * 0.86 : y * 0.12) + n * 0.01, square(z, 0.8) * 1.33],
@@ -46,7 +47,7 @@ export function createFood(THREE, scene) {
   });
 
   // The green chutney that pours from above. It is one tube, reshaped every frame.
-  const RINGS = 40, SIDES = 16, pourShape = new THREE.CylinderGeometry(1, 1, 1, SIDES, RINGS), pourPoints = pourShape.attributes.position;
+  const RINGS = 40, SIDES = 16, pourShape = new THREE.CylinderGeometry(1, 1, 1, SIDES, RINGS, true), pourPoints = pourShape.attributes.position;
   const pour = mesh(pourShape, std(0x2c7a12, 0.25, { clearcoat: 1, clearcoatRoughness: 0.06 }), pav); pour.frustumCulled = false;
   const flow = (amount, clock) => {
     pour.visible = amount > 0.01 && amount < 0.99; if (!pour.visible) return;
@@ -99,17 +100,20 @@ export function createFood(THREE, scene) {
         g.visible = hop > 0.01; if (!g.visible) return;
         const mine = Math.max(0, Math.min(1, hop * 1.6 - i * 0.1)), a = clock * 0.42 + (i / ring.length) * Math.PI * 2;
         const jump = Math.abs(Math.sin(clock * 1.9 + i * 1.3)) * 0.55, arc = Math.sin(mine * Math.PI) * 1.4;
-        g.position.set(home.x + Math.cos(a) * 2.35 * scale * wide * mine, home.y + (-0.45 + (i % 3) * 0.6 - Math.sin(a) * 1.15 + jump) * scale * mine + (1 - mine) * 0.9 * scale + arc, Math.sin(a) * 1.9 * scale * mine);
+        g.position.set(home.x + Math.cos(a) * (Math.cos(a) < 0 ? 1.6 : 2.05) * scale * wide * mine, home.y + (-0.6 + (i % 3) * 0.55 - Math.sin(a) * 1.05 + jump) * scale * mine + (1 - mine) * 0.9 * scale + arc, Math.sin(a) * 1.9 * scale * mine);
         g.rotation.set(clock * 0.9 + i, clock * 1.2 + i * 2, Math.sin(clock + i) * 0.5); g.scale.setScalar(size * scale * 0.72 * Math.min(1, mine * 1.8) + 0.0001);
       });
     },
     // show: 0 = hidden, 1 = in place. apart: 0 = closed, 1 = layers floating. pouring: 0 to 1.
-    stack({ show, apart, pouring, x, y, zoom, turn }, clock) {
+    stack({ show, apart, aside, pouring, x, y, zoom, turn }, clock) {
       pav.visible = show > 0.005; if (!pav.visible) return;
       pav.position.set(x, y + (1 - show) * -7 + Math.sin(clock * 1.4) * 0.05, 0); pav.scale.setScalar(zoom);
       pav.rotation.set(0.34 - apart * 0.12, turn + (1 - show) * 3 + Math.sin(clock * 0.5) * 0.12, Math.sin(clock * 0.8) * 0.03);
       for (const l of [base, green, vada, red, top]) { l.position.y = l.userData.y + l.userData.gap * apart; l.rotation.set(Math.sin(clock + l.userData.gap) * 0.05 * apart, l.userData.gap * apart * 0.35, Math.cos(clock * 0.9 + l.userData.gap) * 0.06 * apart); }
-      vada.position.x = -apart * 0.12; red.position.x = apart * 0.1;
+      vada.position.x = -apart * 0.12; green.position.x = vada.position.x;
+      // The top half swings aside, so the chutney can land on the vada.
+      red.position.x = apart * 0.1 + aside * 1.75; top.position.x = aside * 2.05; red.rotation.z -= aside * 0.28; top.rotation.z -= aside * 0.42; red.position.y += aside * 0.35;
+      pour.position.x = vada.position.x;
       const pool = Math.max(0.02, Math.min(1, (pouring - 0.24) * 2.4)); greenPool.scale.set(pool, Math.min(1, pool * 2), pool); greenPool.visible = pouring > 0.24;
       flow(pouring, clock);
       seeds.forEach(([a, r, h, s], i) => { const d = (0.9 + r * 1.5) * apart; one.position.set(Math.cos(a) * (0.7 + d), (h - 0.5) * 2.6 * apart + Math.sin(clock + i) * 0.08, Math.sin(a) * (0.6 + d * 0.7)); one.rotation.set(clock + i, i, clock * 0.7); one.scale.setScalar((0.5 + s) * Math.min(1, apart * 3) + 0.0001); one.updateMatrix(); crumbs.setMatrixAt(i, one.matrix); });

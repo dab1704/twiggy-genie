@@ -24,7 +24,7 @@ export default function Genie({ state = "idle", ticket, onReady, food, className
     return () => { stopped = true; genie.current?.destroy(); genie.current = null; };
   }, []);
 
-  useEffect(() => { if (ticket) genie.current?.setTicket(ticket); }, [ticket?.title, ticket?.total]);
+  useEffect(() => { if (ticket) genie.current?.setTicket(ticket); }, [ticket?.title, ticket?.total, ticket?.items]);
   useEffect(() => { genie.current?.setState(state); }, [state]);
 
   return <canvas ref={canvas} className={`genie ${ready ? "ready" : ""} ${className}`} role="img" aria-label="Genie, a friendly steel tiffin box" />;

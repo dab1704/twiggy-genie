@@ -41,7 +41,7 @@ export default function Join({ mode, setMode, onReady }) {
       <p className="error" role="alert">{error}</p>
       <button className="solid wide" disabled={busy}>{busy ? "One moment" : { guest: "Start ordering", login: "Log in", signup: "Create account" }[mode]}</button>
       <p className="swap">
-        {mode !== "guest" && <button type="button" className="link" onClick={() => setMode("guest")}>Try as a guest</button>}
+        {mode !== "guest" && <button type="button" className="link" onClick={() => setMode("guest")}>Order as a guest</button>}
         {mode !== "login" && <button type="button" className="link" onClick={() => setMode("login")}>I have an account</button>}
         {mode !== "signup" && <button type="button" className="link" onClick={() => setMode("signup")}>Create an account</button>}
       </p>

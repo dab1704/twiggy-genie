@@ -15,6 +15,7 @@ export default function App() {
   const [page, setPage] = useState(pageFromUrl());
   const [me, setMe] = useState(null);
   const [problem, setProblem] = useState("");
+  const [firstWords, setFirstWords] = useState(""); // typed on the start page
 
   useEffect(() => {
     const change = () => setPage(pageFromUrl());
@@ -29,7 +30,7 @@ export default function App() {
   }, []);
   useEffect(() => { if (signedIn) loadMe(); }, [signedIn, loadMe]);
 
-  if (!signedIn) return <Start onReady={() => { location.hash = "order"; scrollTo(0, 0); setSignedIn(true); }} />;
+  if (!signedIn) return <Start onReady={(words) => { setFirstWords(words || ""); location.hash = "order"; scrollTo(0, 0); setSignedIn(true); }} />;
   if (!me) return (
     <main className="wait"><p role="status">{problem || "Opening the kitchen"}</p>{problem && <button className="line" onClick={loadMe}>Try again</button>}</main>
   );
@@ -44,7 +45,7 @@ export default function App() {
         <a className="rules" href="#profile" title="Your rules">{profileLine(me)}</a>
         <button className="icon" aria-label="Log out" onClick={() => { setToken(null); setSignedIn(false); setMe(null); scrollTo(0, 0); }}><LogOut size={18} strokeWidth={1.75} /></button>
       </header>
-      <Page me={me} setMe={setMe} reloadMe={loadMe} />
+      <Page me={me} setMe={setMe} reloadMe={loadMe} firstWords={firstWords} onFirstWords={() => setFirstWords("")} />
     </div>
   );
 }

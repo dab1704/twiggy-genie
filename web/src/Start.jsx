@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -16,10 +16,15 @@ const TOOLS = [
   ["place_order", "Needs that id, and your yes"], ["track_order", "See where it is"], ["cancel_order", "Stop it early"],
 ];
 
+// A real dish at its real price, from the dataset.
+const SAMPLE = { title: "Chaat Hub 1", total: 343, items: [{ quantity: 1, name: "Mysore Masala Dosa", line_total: 343 }] };
+
 export default function Start({ onReady }) {
   const page = useRef(null), dialog = useRef(null), genie = useRef(null), pose = useRef(null);
   const [mode, setMode] = useState("guest");
-  const open = (next) => { setMode(next); dialog.current.showModal(); };
+  const [words, setWords] = useState("Something spicy under ₹300, no peanuts");
+  const wants = useRef(""); // the request to send once the visitor is in
+  const open = (next, request = "") => { wants.current = request; setMode(next); dialog.current.showModal(); };
 
   // The scroll story. One timeline, tied to the scroll position: 0 is the top, 152 is the end.
   useGSAP(() => {
@@ -35,23 +40,26 @@ export default function Start({ onReady }) {
 
       // Where the genie and the vada pav stand. On a phone they stay in the middle, below the words.
       const spot = wide
-        ? { ask: { x: 0.44, y: 0, zoom: 1.18 }, open: { x: -0.44, y: -0.05, zoom: 0.94 }, away: { x: -1.7, y: 0 }, block: { x: 0.36, y: 0, zoom: 1.3 }, yes: { x: -0.4, y: 0, zoom: 1.24 }, pav: { x: 0.42, y: -0.1, zoom: 0.98 } }
-        : { ask: { x: 0, y: -0.4, zoom: 1.12 }, open: { x: 0, y: -0.38, zoom: 1 }, away: { x: -3, y: -0.38 }, block: { x: -0.1, y: -0.38, zoom: 1.32 }, yes: { x: 0.12, y: -0.38, zoom: 1.32 }, pav: { x: 0, y: -0.47, zoom: 0.98 } };
+        ? { ask: { x: 0.52, y: -0.02, zoom: 1.08 }, open: { x: -0.44, y: -0.05, zoom: 0.94 }, away: { x: -1.7, y: 0 }, block: { x: 0.44, y: -0.1, zoom: 1.12 }, yes: { x: -0.46, y: 0, zoom: 1.2 }, pav: { x: 0.36, y: -0.06, zoom: 0.94 } }
+        : { ask: { x: 0, y: -0.6, zoom: 0.84 }, open: { x: 0, y: -0.38, zoom: 1 }, away: { x: -3, y: -0.38 }, block: { x: -0.1, y: -0.38, zoom: 1.32 }, yes: { x: 0.12, y: -0.38, zoom: 1.32 }, pav: { x: 0, y: -0.47, zoom: 0.98 } };
       const p = { ...spot.ask, turn: -0.25 * wide, apart: 0, peanut: 0, hop: 1 };
-      const pav = { ...spot.pav, show: 0, apart: 0, pouring: 0, turn: -0.5 };
+      const pav = { ...spot.pav, show: 0, apart: 0, aside: 0, pouring: 0, turn: -0.35 };
       let shown = "";
       const line = gsap.timeline({
         defaults: { ease: "power2.inOut" },
         scrollTrigger: { trigger: story, start: "top top", end: "bottom bottom", scrub: 0.5 },
       });
-      const bar = page.current.querySelector(".top"), over = { story: false, kitchen: false };
-      const dark = (part, on) => { over[part] = on; bar.classList.toggle("on-dark", over.story || over.kitchen); };
+      const bar = page.current.querySelector(".top"), over = { story: false, kitchen: false, last: false };
+      const dark = (part, on) => {
+        over[part] = on; bar.classList.toggle("on-dark", over.story || over.kitchen);
+        bar.classList.toggle("on-kitchen", over.kitchen); bar.classList.toggle("on-last", over.last); // a solid bar over normal content
+      };
       const place = () => {
         const t = line.time();
         dark("story", t > 49 && t < 126);
         const g = genie.current; if (!g) return;
         g.setView({ ...p, pav }); g.setApart(p.apart);
-        const state = t < 106 ? "idle" : t < 122 ? "block" : t < 128 ? "idle" : t < 140 ? "asking" : "confirmed";
+        const state = t < 103 ? "idle" : t < 121 ? "block" : t < 128 ? "idle" : t < 140 ? "asking" : "confirmed";
         if (state !== shown) { shown = state; g.setState(state); }
       };
       pose.current = place;
@@ -60,44 +68,44 @@ export default function Start({ onReady }) {
       const enter = (name, at) => line.fromTo(`.${name} > *`, { y: 70, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 7, stagger: 1.2, ease: "power3.out" }, at);
       const leave = (name, at) => line.to(`.${name} > *`, { y: -70, autoAlpha: 0, duration: 5, stagger: 0.6, ease: "power2.in" }, at);
       const flood = (colour, at) => line.fromTo(`.flood-${colour}`, { scale: 0 }, { scale: 1, duration: 12, ease: "power2.in" }, at);
-      const stamp = (where, at) => line.fromTo(`${where} .mark`, { scale: 1.7, rotation: 5, autoAlpha: 0 }, { scale: 1, rotation: -6, autoAlpha: 1, duration: 2.2, ease: "power4.in" }, at);
+      const stamp = (where, at) => line.fromTo(`${where} .mark`, { scale: 1.25, rotation: 1, autoAlpha: 0 }, { scale: 1, rotation: -6, autoAlpha: 1, duration: 1.6, ease: "power4.in" }, at);
       line.to({}, { duration: 152 }, 0);
 
       // 1. The dishes hop around the genie, then jump into the open tins.
-      leave("say", 6);
+      leave("say", 8);
       line.to(p, { ...spot.open, turn: 0.22, apart: 1, duration: 16 }, 6).to(p, { hop: 0, duration: 14, ease: "power1.in" }, 12);
-      enter("suggest", 18); leave("suggest", 37);
+      enter("suggest", 13); leave("suggest", 42);
       // 2. The vada pav comes apart, chutney pours in, and it closes again.
       line.to(p, { apart: 0, duration: 6 }, 36).to(p, { ...spot.away, duration: 12, ease: "power2.in" }, 39);
       flood("green", 40);
-      line.to(pav, { show: 1, duration: 13, ease: "power3.out" }, 46).to(pav, { apart: 1, duration: 14 }, 56).to(pav, { turn: 0.45, duration: 40, ease: "none" }, 50)
-        .to(pav, { pouring: 1, duration: 22, ease: "none" }, 64).to(pav, { apart: 0, duration: 9, ease: "power3.inOut" }, 82);
-      enter("layers", 52);
-      line.fromTo(".layers li", { x: -24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 4, stagger: 5, ease: "power3.out" }, 58);
-      leave("layers", 90);
+      line.to(pav, { show: 1, duration: 13, ease: "power3.out" }, 46).to(pav, { apart: 1, duration: 14 }, 56).to(pav, { turn: 0.25, duration: 40, ease: "none" }, 50).to(pav, { aside: 1, duration: 7 }, 68)
+        .to(pav, { pouring: 1, duration: 13, ease: "none" }, 72).to(pav, { aside: 0, duration: 6 }, 82).to(pav, { apart: 0, duration: 7, ease: "power3.inOut" }, 85);
+      enter("layers", 47);
+      line.fromTo(".layers li", { x: -24, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 4, stagger: 5, ease: "power3.out" }, 57);
+      leave("layers", 94);
       // 3. A peanut tries to get in.
       flood("red", 91);
       line.to(pav, { show: 0, duration: 10, ease: "power2.in" }, 91).set(p, { x: wide ? 1.7 : 3, zoom: spot.block.zoom, y: spot.block.y }, 91).to(p, { ...spot.block, turn: -0.28, duration: 10, ease: "power3.out" }, 93);
-      enter("check", 99);
-      line.to(p, { peanut: 1, duration: 17, ease: "none" }, 97.5);
-      stamp(".check", 105); leave("check", 118);
+      enter("check", 98);
+      line.to(p, { peanut: 0.5, duration: 10, ease: "power1.in" }, 97).to(p, { peanut: 1, duration: 9, ease: "power1.out" }, 108.5); // flies in, held for a moment, thrown out
+      stamp(".check", 107); leave("check", 122);
       // 4. The ticket, the yes, and the stamp.
       flood("paper", 119);
       line.to(p, { ...spot.yes, turn: 0.18, duration: 12 }, 119);
-      enter("yes", 128); stamp(".yes", 140);
+      enter("yes", 126);
       place();
 
       // The headline rises into place once, when the page opens.
       const split = SplitText.create(".say h1", { type: "lines", mask: "lines" });
       gsap.from(split.lines, { yPercent: 105, duration: 1.1, stagger: 0.09, ease: "expo.out", delay: 0.1 });
 
-      ScrollTrigger.create({ trigger: ".kitchen", start: "top 40px", end: "bottom 40px", onToggle: (self) => dark("kitchen", self.isActive) });
+      for (const part of ["kitchen", "last"]) ScrollTrigger.create({ trigger: `.${part}`, start: "top 36px", end: "bottom 36px", onToggle: (self) => dark(part, self.isActive) });
 
       // The tickets slide along their rail as the visitor scrolls past.
       const track = page.current.querySelector(".slips");
       gsap.fromTo(track, { x: () => innerWidth * 0.12 }, { x: () => Math.min(0, innerWidth - track.scrollWidth - 24), ease: "none", scrollTrigger: { trigger: ".kitchen", start: "top bottom", end: "bottom top", scrub: 0.5, invalidateOnRefresh: true } });
 
-      return () => { bar.classList.remove("on-dark"); split.revert(); lenis.destroy(); gsap.ticker.remove(tick); story.classList.remove("live"); pose.current = null; };
+      return () => { bar.classList.remove("on-dark", "on-kitchen", "on-last"); split.revert(); lenis.destroy(); gsap.ticker.remove(tick); story.classList.remove("live"); pose.current = null; };
     });
   }, { scope: page });
 
@@ -105,7 +113,7 @@ export default function Start({ onReady }) {
     <div className="start" ref={page}>
       <header className="top">
         <span className="brand">Twiggy Genie</span>
-        <span className="row"><button className="link" onClick={() => open("login")}>Log in</button><button className="solid" onClick={() => open("guest")}>Try as a guest</button></span>
+        <span className="row"><button className="link" onClick={() => open("login")}>Log in</button><button className="solid" onClick={() => open("guest")}>Order as a guest</button></span>
       </header>
 
       <div className="story">
@@ -114,26 +122,29 @@ export default function Start({ onReady }) {
           <section className="scene say">
             <h1>Say what <br />you want <br />to eat</h1>
             <p>Genie finds it, checks it against your diet, allergies and budget, and orders only after you say yes.</p>
+            <form className="wish" onSubmit={(e) => { e.preventDefault(); open("guest", words.trim()); }}>
+              <input value={words} maxLength={300} aria-label="What do you want to eat?" onChange={(e) => setWords(e.target.value)} onFocus={(e) => e.target.select()} />
+              <button className="solid">Ask Genie</button>
+            </form>
           </section>
           <section className="scene suggest">
-            <h2>The AI suggests</h2>
-            <p>It opens up 120 restaurants and 3,000 dishes, then fills your ticket. It has no button for placing an order.</p>
+            <h2>Genie finds it</h2>
+            <p>It looks through 120 restaurants and 3,000 dishes, and fills your ticket. Only you can order.</p>
           </section>
           <section className="scene layers">
             <h2>Every layer checked</h2>
             <ul>{["Fits your diet", "Clear of your allergies", "Inside your budget", "Kitchen is open"].map((r) => <li key={r}><Check size={24} strokeWidth={2} aria-hidden="true" />{r}</li>)}</ul>
           </section>
           <section className="scene check">
-            <h2>The server checks</h2>
-            <p>Allergic to peanuts? Then no peanut gets in. The rule is code, so the AI cannot be talked out of it.</p>
+            <h2>No peanuts. <br />No exceptions.</h2>
+            <p>Say you are allergic, and the server blocks it. The rule is code, so the AI cannot be talked out of it.</p>
             <span className="mark">Refused</span>
           </section>
           <section className="scene yes">
-            <h2>You say yes</h2>
-            <p>You see the ticket first. Without your yes for that exact cart, nothing is ordered.</p>
-            <span className="mark">Confirmed</span>
+            <h2>Nothing moves until you say yes</h2>
+            <p>You see the ticket first. Change one thing, and Genie asks again.</p>
           </section>
-          <Genie food ticket={{ title: "Chaat Hub 1", total: 343 }} onReady={(g) => { genie.current = g; pose.current?.(); }} />
+          <Genie food ticket={SAMPLE} onReady={(g) => { genie.current = g; pose.current?.(); }} />
         </div>
       </div>
 
@@ -145,15 +156,28 @@ export default function Start({ onReady }) {
       </section>
 
       <section className="last">
+        <LateGenie />
         <h2>Hungry?</h2>
-        <button className="solid big" onClick={() => open("guest")}>Try as a guest</button>
+        <button className="solid big" onClick={() => open("guest")}>Order as a guest</button>
         <p className="fine">A demo with sample restaurants. No real food is delivered, and the allergy data is not for real medical decisions.</p>
       </section>
 
       <dialog ref={dialog} className="sheet" aria-label="Start ordering" onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
         <button className="icon close" aria-label="Close" onClick={() => dialog.current.close()}><X size={20} strokeWidth={1.75} /></button>
-        <Join mode={mode} setMode={setMode} onReady={onReady} />
+        <Join mode={mode} setMode={setMode} onReady={() => onReady(mode === "guest" ? wants.current : "")} />
       </dialog>
     </div>
   );
+}
+
+// The genie comes back at the end. It is only built when the visitor gets close.
+function LateGenie() {
+  const box = useRef(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const eye = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); eye.disconnect(); } }, { rootMargin: "300px" });
+    eye.observe(box.current);
+    return () => eye.disconnect();
+  }, []);
+  return <div className="end-genie" ref={box}>{near && <Genie />}</div>;
 }

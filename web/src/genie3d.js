@@ -155,8 +155,12 @@ export function createGenie(THREE, canvas, options = {}) {
     c.fillText(String(slip.title).slice(0, 17), 192, 72);
     c.strokeStyle = "#a9b2ad"; c.lineWidth = 3; c.setLineDash([10, 8]);
     for (const y of [12, 104, 350, 468]) { c.beginPath(); c.moveTo(y === 104 || y === 350 ? 36 : 0, y); c.lineTo(y === 104 || y === 350 ? 348 : 384, y); c.stroke(); }
-    c.setLineDash([]); c.fillStyle = "#c3cac6";
-    [150, 196, 242, 288].forEach((y, i) => { c.fillRect(36, y, 170 - i * 22, 12); c.fillRect(296, y, 52, 12); });
+    c.setLineDash([]); c.font = "20px 'Courier Prime', monospace";
+    (slip.items || []).slice(0, 4).forEach((item, i) => { // the real dishes on this ticket
+      const y = 152 + i * 46, name = `${item.quantity} x ${item.name}`;
+      c.textAlign = "left"; c.fillText(name.length > 22 ? name.slice(0, 21) + "\u2026" : name, 32, y); c.textAlign = "right"; c.fillText(String(item.line_total), 352, y);
+    });
+    c.textAlign = "center";
     if (slip.total != null) { c.fillStyle = "#18201c"; c.font = "46px 'Courier Prime', monospace"; c.fillText("\u20B9" + slip.total, 192, 418); }
     if (stampText) {
       const color = stampText === "Confirmed" ? "#1f6b45" : "#b3261e";
@@ -195,11 +199,11 @@ export function createGenie(THREE, canvas, options = {}) {
     confirmed: { left: [-1.12, -1.3, 1.6, -0.1], right: [1.55, 0.95, 0.4, -0.3], lean: 0, look: 0, tip: 0, lid: 0.12, ticket: 1, eye: 0.3, brow: 0.12, slope: 0, smile: 1.45, oh: 0 },
     refused:   { left: [-1.12, -1.3, 1.6, -0.1], right: [0.95, 0.1, 1.75, 0], lean: -0.08, look: 0, tip: 0, lid: 0, ticket: 1, eye: 0.8, brow: -0.06, slope: -0.32, smile: 0, oh: 0.45 },
   };
-  POSES.block = { ...POSES.refused, left: [-1.6, -0.5, 0.35, 0.35], right: [1.25, 0.2, 1.5, -0.1], ticket: 0, smile: 0, oh: 0.6 }; // refused, without a ticket
+  POSES.block = { ...POSES.refused, left: [-1.6, -0.5, 0.35, 0.35], right: [1.3, 0.72, 1.3, -0.12], ticket: 0, smile: 0, oh: 0.6 }; // refused, without a ticket
   const copy = (p) => ({ ...p, left: [...p.left], right: [...p.right] });
   let state = "idle", now = copy(POSES.idle), since = 0, clock = 0, last = 0, twist = 0, nextBlink = 2, frame = 0, visible = true;
   let baseZ = 11.6, level = 0;
-  const view = { x: 0, y: 0, zoom: 1, turn: 0, peanut: 0, hop: 0, pav: { show: 0, apart: 0, pouring: 0, x: 0, y: 0, zoom: 1, turn: 0 } }; // set by the start page while scrolling
+  const view = { x: 0, y: 0, zoom: 1, turn: 0, peanut: 0, hop: 0, pav: { show: 0, apart: 0, aside: 0, pouring: 0, x: 0, y: 0, zoom: 1, turn: 0 } }; // set by the start page while scrolling
   const mouse = { x: 0, y: 0 };
 
   const layout = () => {
@@ -238,9 +242,11 @@ export function createGenie(THREE, canvas, options = {}) {
     }
     const f = view.peanut; peanut.visible = f > 0.001 && f < 0.999;
     if (peanut.visible) {
-      const inn = Math.min(1, f / 0.5), out = Math.max(0, (f - 0.5) / 0.5), hit = root.position.x + 1.55 * view.zoom, far = halfHeight * camera.aspect + 1.5;
-      peanut.position.set(out ? hit + out * (far - hit) * 1.1 : far + (hit - far) * inn, out ? root.position.y + 0.3 + Math.sin(out * Math.PI * 0.8) * 2.4 - out * out * 2 : root.position.y + 0.3 + Math.sin(inn * Math.PI) * 1.1, 1.9 * view.zoom);
-      peanut.rotation.set(f * 9, f * 4, 0.9 + f * 14); peanut.scale.setScalar(1.25 * view.zoom);
+      // Drops from above onto the raised hand, then gets thrown back out.
+      const inn = Math.min(1, f / 0.5), out = Math.max(0, (f - 0.5) / 0.5), top = halfHeight + 1.2;
+      const hitX = root.position.x + 1.3 * view.zoom, hitY = root.position.y + 1.42 * view.zoom;
+      peanut.position.set(hitX + (1 - inn) * 0.9 + out * 2.6, out ? hitY + (top - hitY) * (1 - (1 - out) ** 2) * 1.1 : top + (hitY - top) * inn, 1.45 * view.zoom);
+      peanut.rotation.set(f * 9, f * 4, 0.9 + f * 14); peanut.scale.setScalar(1.15 * view.zoom);
     }
 
     // Searching: the tins turn in opposite directions, then settle facing forward.

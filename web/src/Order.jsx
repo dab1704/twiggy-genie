@@ -9,7 +9,7 @@ import Orders from "./Orders.jsx";
 const IDEAS = ["Something spicy under ₹300", "Biryani for two", "Kuch meetha chahiye, 150 ke andar"];
 let nextId = 1;
 
-export default function Order({ me, reloadMe }) {
+export default function Order({ reloadMe, firstWords, onFirstWords }) {
   const [log, setLog] = useState(null); // null while loading
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,6 +39,9 @@ export default function Order({ me, reloadMe }) {
   }, [refreshCart]);
   useEffect(() => { end.current.scrollTop = end.current.scrollHeight; }, [log, busy, question]);
 
+  // Words typed on the start page are sent as the first message.
+  useEffect(() => { if (log && firstWords) { onFirstWords(); send(firstWords); } }, [log, firstWords]);
+
   const send = async (text) => {
     const message = text.trim();
     if (!message || busy) return;
@@ -59,7 +62,7 @@ export default function Order({ me, reloadMe }) {
       });
       if (name === "cart") setCart(data);
       if (name === "preview") { setPreview(data); after = "asking"; }
-      if (name === "order") { after = "confirmed"; setPlaced({ title: data.restaurant.name, total: data.total }); setNewOrders((n) => n + 1); }
+      if (name === "order") { after = "confirmed"; setPlaced({ title: data.restaurant.name, total: data.total, items: data.items }); setNewOrders((n) => n + 1); }
       if (name === "done" && data.state === "AWAITING_CONFIRM" && after === "idle") { after = "asking"; setPreview(before || {}); }
     };
     try {
@@ -95,7 +98,7 @@ export default function Order({ me, reloadMe }) {
   };
 
   const typing = !busy && draft && mood === "idle" ? "listening" : mood;
-  const slip = mood === "confirmed" && placed ? placed : { title: (preview?.restaurant || cart?.restaurant)?.name || "Your order", total: preview?.total ?? cart?.total ?? null };
+  const slip = mood === "confirmed" && placed ? placed : { title: (preview?.restaurant || cart?.restaurant)?.name || "Your order", total: preview?.total ?? (cart?.total || null), items: cart?.items };
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) || 0;
   const askYes = question && preview ? question.question : null; // over budget or a large order
 
