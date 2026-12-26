@@ -16,10 +16,10 @@ export default function Profile({ me, setMe }) {
   };
 
   return (
-    <main className="page narrow">
-      <h1>Your rules</h1>
-      <p className="lead">The server checks these on every dish and every order. The AI cannot loosen them.</p>
-      <form className="card" onSubmit={save}>
+    <main className="page rules-page">
+      <div><h1>Your rules</h1>
+      <p className="lead">The server checks these on every dish and every order. The AI can make them stricter, never looser.</p></div>
+      <form onSubmit={save}>
         <ProfileFields value={value} onChange={(v) => { setValue(v); setNote({ text: "", bad: false }); }} withAddress />
         <p className={note.bad ? "error" : "good"} role="status">{note.text}</p>
         <div className="row"><button className="main">Save</button>{me.address && <a className="line" href="#order">Back to ordering</a>}</div>

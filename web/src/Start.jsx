@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -23,8 +23,8 @@ export default function Start({ onReady }) {
   const page = useRef(null), dialog = useRef(null), genie = useRef(null), pose = useRef(null);
   const [mode, setMode] = useState("guest");
   const [words, setWords] = useState("Something spicy under ₹300, no peanuts");
-  const wants = useRef(""); // the request to send once the visitor is in
-  const open = (next, request = "") => { wants.current = request; setMode(next); dialog.current.showModal(); };
+  const [request, setRequest] = useState(""); // what to send once the visitor is in
+  const open = (next, words = "") => { setRequest(words); setMode(next); dialog.current.showModal(); };
 
   // The scroll story. One timeline, tied to the scroll position: 0 is the top, 152 is the end.
   useGSAP(() => {
@@ -162,9 +162,8 @@ export default function Start({ onReady }) {
         <p className="fine">A demo with sample restaurants. No real food is delivered, and the allergy data is not for real medical decisions.</p>
       </section>
 
-      <dialog ref={dialog} className="sheet" aria-label="Start ordering" onClick={(e) => { if (e.target === dialog.current) dialog.current.close(); }}>
-        <button className="icon close" aria-label="Close" onClick={() => dialog.current.close()}><X size={20} strokeWidth={1.75} /></button>
-        <Join mode={mode} setMode={setMode} onReady={() => onReady(mode === "guest" ? wants.current : "")} />
+      <dialog ref={dialog} className="sheet" aria-label="Start ordering">
+        <Join mode={mode} setMode={setMode} request={request} onClose={() => dialog.current.close()} onReady={() => onReady(mode === "guest" ? request : "")} />
       </dialog>
     </div>
   );
