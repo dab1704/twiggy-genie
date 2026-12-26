@@ -20,13 +20,13 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app import cart as cart_logic
-from app import catalog, checkout
+from app import catalog, checkout, dietary
 from app import orders as order_logic
 from app.auth import user_from_token
 from app.db import get_engine
 from app.errors import AppError
 from app.mcp_models import (
-    CartOutput, MenuOutput, OrderOutput, PlacedOrderOutput, PreviewOutput, SearchOutput,
+    CartOutput, LimitsOutput, MenuOutput, OrderOutput, PlacedOrderOutput, PreviewOutput, SearchOutput,
 )
 
 URL = os.environ.get("RENDER_EXTERNAL_URL") or "http://localhost:8000"
@@ -93,7 +93,7 @@ async def _run(work):
 
 @mcp.tool()
 async def search_restaurants(
-    q: Annotated[str | None, Field(max_length=100, description="Words to match in dish names or cuisine, e.g. 'paneer biryani'")] = None,
+    q: Annotated[str | None, Field(max_length=100, description="Words to match in dish names or cuisine, e.g. 'paneer biryani'. 'spicy', 'veg' and 'jain' work as filters")] = None,
     restaurant_name: Annotated[str | None, Field(max_length=100, description="Part of a restaurant name")] = None,
     cuisine: Annotated[str | None, Field(max_length=100, description="Cuisine, e.g. 'South Indian'")] = None,
     veg_only: Annotated[bool, Field(description="Only vegetarian dishes")] = False,
@@ -117,6 +117,24 @@ async def search_restaurants(
         max_spice=max_spice, include_closed=include_closed, sort=sort, limit=limit,
     ))
     return SearchOutput.model_validate(result)
+
+
+@mcp.tool()
+async def add_dietary_limits(
+    allergens: Annotated[list[str] | None, Field(
+        max_length=20, description="Allergies the user stated, e.g. ['peanut']. Not dislikes such as onion.")] = None,
+    diet: Annotated[Literal["nonveg", "eggetarian", "veg", "jain"] | None, Field(
+        description="Diet the user stated. Only applied if stricter than the saved one.")] = None,
+) -> LimitsOutput:
+    """Save an allergy or diet the user states, to their profile. Call it BEFORE searching.
+
+    It can only make the profile stricter: it adds allergens and moves the diet towards
+    nonveg -> eggetarian -> veg -> jain. It never removes or loosens anything (only the profile page can).
+    Tell the user that it was saved.
+    """
+    return LimitsOutput.model_validate(await _run(
+        lambda session, user: dietary.add_dietary_limits(session, user, allergens, diet)
+    ))
 
 
 @mcp.tool()

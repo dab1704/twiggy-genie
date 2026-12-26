@@ -25,6 +25,16 @@ class RestaurantInfo(BaseModel):
     )
 
 
+# ---------- profile ----------
+
+class LimitsOutput(BaseModel):
+    diet: str = Field(description="The saved diet now")
+    allergens: list[str] = Field(description="All saved allergens now")
+    added_allergens: list[str] = Field(description="Newly added by this call")
+    diet_changed: bool = Field(description="false also when a looser diet was asked for: that is never applied")
+    ignored: list[str] = Field(description="Words that are food preferences, not allergies, so nothing was saved")
+
+
 # ---------- search ----------
 
 class DishHint(BaseModel):
@@ -42,9 +52,19 @@ class SearchRestaurant(RestaurantInfo):
     dishes: list[DishHint] = Field(description="Up to 5 best matching dishes. All are safe for this user.")
 
 
+class Blocked(BaseModel):
+    dish_count: int
+    restaurant_count: int
+    code: str = Field(description="DIET_CONFLICT or ALLERGEN_CONFLICT (the most common one)")
+    reason: str
+
+
 class SearchOutput(BaseModel):
     restaurants: list[SearchRestaurant]
-    note: str | None = Field(description="null normally. A plain reason when no dish can be shown for this user.")
+    blocked: Blocked | None = Field(
+        description="Dishes that matched but are NOT safe for this user. They are not listed and must not be offered."
+    )
+    note: str | None = Field(description="Plain sentence about blocked dishes or an empty result, otherwise null")
 
 
 # ---------- menu ----------
@@ -146,6 +166,7 @@ class OrderOutput(BaseModel):
     delivery_address: str
     cancelled_at: datetime | None
     can_cancel: bool
+    status_is_simulated: bool = Field(description="true: status and timeline follow a short demo clock, not the ETA")
     timeline: list[TimelineStep]
 
 

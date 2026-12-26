@@ -1,4 +1,6 @@
 """Search and menu logic. The REST routes call these functions, and the MCP tools will too."""
+from collections import Counter
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -7,6 +9,7 @@ from app.errors import AppError
 from app.ids import is_text_id
 from app.models import Dish, Restaurant, User
 from app.policy import check_dish, untracked_allergens
+from app.search_words import SPICY_MIN, all_words_match, read_search_text
 
 HIDDEN_DESCRIPTION = "[hidden: contained instructions]"
 SORTS = ("distance", "eta", "rating", "price")
@@ -33,6 +36,31 @@ def _restaurant_info(r: Restaurant, distance_km: float | None) -> dict:
     }
 
 
+def _blocked_summary(problems: list[tuple[str, str]], restaurant_count: int) -> dict | None:
+    """One line about the dishes that matched but are not safe: how many, and the most common reason."""
+    if not problems:
+        return None
+    code = Counter(code for code, _ in problems).most_common(1)[0][0]
+    reason = Counter(reason for c, reason in problems if c == code).most_common(1)[0][0]
+    return {"dish_count": len(problems), "restaurant_count": restaurant_count, "code": code, "reason": reason}
+
+
+def _search_note(user: User, found: bool, blocked: dict | None) -> str | None:
+    """A plain sentence about what the search left out. None when there is nothing to explain."""
+    if blocked is None:
+        return None if found else "Nothing in your city matches this search. Try other words or fewer filters."
+    untracked = untracked_allergens(user)
+    if untracked:
+        return (
+            f"Our data does not track {', '.join(untracked)}, so we cannot confirm any dish is free of it. "
+            "No dishes can be shown."
+        )
+    what = f"{blocked['dish_count']} matching dishes in {blocked['restaurant_count']} restaurants"
+    if found:
+        return f"{what} are not listed because they are not safe for you. {blocked['reason']}"
+    return f"{what} were found, but none is safe for you. {blocked['reason']}"
+
+
 def search_restaurants(
     session: Session,
     user: User,
@@ -52,7 +80,8 @@ def search_restaurants(
 ) -> dict:
     """Restaurants in the user's city that have at least one dish passing every filter and check_dish.
 
-    Returns {"restaurants": [...], "note": None or a plain reason}.
+    Returns {"restaurants": [...], "blocked": None or a summary, "note": None or a plain sentence}.
+    Dishes that are not safe for the user are only counted in "blocked", never listed.
     """
     require_location(user)
 
@@ -74,8 +103,13 @@ def search_restaurants(
         for dish in session.scalars(select(Dish).where(Dish.restaurant_id.in_(dishes_by_restaurant)).order_by(Dish.id)):
             dishes_by_restaurant[dish.restaurant_id].append(dish)
 
-    words = (q or "").casefold().split()
+    words, wishes = read_search_text(q)
+    veg_only = veg_only or "veg" in wishes
+    if "spicy" in wishes and min_spice is None and max_spice is None:
+        min_spice = SPICY_MIN
+
     results = []
+    blocked_problems, blocked_restaurants = [], set()
     for r in restaurants:
         distance = haversine_km(user.lat, user.lng, r.lat, r.lng)
         matches = []  # (dish, eta) for each dish passing everything
@@ -88,13 +122,19 @@ def search_restaurants(
                 continue
             if max_spice is not None and dish.spice_level > max_spice:
                 continue
-            text = f"{dish.name} {r.cuisine}".casefold()
-            if not all(word in text for word in words):
+            if "jain" in wishes and not (dish.veg_type == "veg" and dish.jain_friendly):
+                continue
+            if "nonveg" in wishes and dish.veg_type != "nonveg":
+                continue
+            if not all_words_match(words, f"{dish.name} {r.cuisine}"):
                 continue
             dish_eta = eta_breakdown(distance, dish.prep_minutes)
             if max_eta_min is not None and dish_eta["eta_min"] > max_eta_min:
                 continue
-            if check_dish(user, dish) is not None:
+            problem = check_dish(user, dish)  # checked last, so "blocked" counts only dishes that matched
+            if problem is not None:
+                blocked_problems.append(problem)
+                blocked_restaurants.add(r.id)
                 continue
             matches.append((dish, dish_eta))
         if not matches:
@@ -122,14 +162,8 @@ def search_restaurants(
     results.sort(key=sort_keys[sort])
     for item in results:
         del item["_cheapest"], item["_distance"]
-    note = None
-    untracked = untracked_allergens(user)
-    if untracked:
-        note = (
-            f"Our data does not track {', '.join(untracked)}, so we cannot confirm any dish is free of it. "
-            "No dishes can be shown."
-        )
-    return {"restaurants": results[:limit], "note": note}
+    blocked = _blocked_summary(blocked_problems, len(blocked_restaurants))
+    return {"restaurants": results[:limit], "blocked": blocked, "note": _search_note(user, bool(results), blocked)}
 
 
 def get_menu(session: Session, user: User, restaurant_id: str) -> dict:

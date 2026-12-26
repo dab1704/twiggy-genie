@@ -142,7 +142,7 @@ def test_other_pages_still_give_our_json_404(client):
 # ---------- the tool list ----------
 
 EXPECTED_TOOLS = {"search_restaurants", "get_menu", "add_to_cart", "update_cart_item", "view_cart",
-                  "preview_order", "place_order", "track_order", "cancel_order"}
+                  "preview_order", "place_order", "track_order", "cancel_order", "add_dietary_limits"}
 
 
 def test_tool_list_has_every_tool_with_schemas(client):

@@ -440,7 +440,7 @@ def test_cannot_raise_after_the_restaurant_closes_but_can_lower(client, engine):
 def test_cannot_raise_after_moving_city(client):
     headers = make_user(client)
     add(client, headers, DISH_A1["id"])
-    client.put("/api/me", headers=headers, json={"city": "Mumbai"})
+    client.put("/api/me", headers=headers, json={"city": "Mumbai", "address": "1 Marine Drive"})
     assert code(set_qty(client, headers, DISH_A1["id"], 2)) == "OUT_OF_AREA"
     assert cart(client, headers)["items"][0]["quantity"] == 1
 

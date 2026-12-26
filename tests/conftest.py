@@ -16,7 +16,7 @@ from app.config import get_database_url, get_test_database_url
 from app.db import Base, get_session, make_engine
 from app.main import app
 from app.seed import seed
-from app import mcp_server, routes_auth
+from app import genie_store, mcp_server, routes_auth
 from app import models  # noqa: F401  (registers every table before create_all)
 
 
@@ -73,11 +73,14 @@ def client(live_url, request):
     app.dependency_overrides[get_session] = test_session
     original_open_session = mcp_server.open_session
     mcp_server.open_session = lambda: Session(test_engine)  # MCP tools use the test database too
+    original_chat_session = genie_store.open_session
+    genie_store.open_session = lambda: Session(test_engine)  # and so does the chat
     try:
         with TestClient(app) as http:  # one shared client: the MCP session manager can only start once
             yield http
     finally:
         mcp_server.open_session = original_open_session
+        genie_store.open_session = original_chat_session
         app.dependency_overrides.clear()
 
 
@@ -88,4 +91,5 @@ def fresh_eval_token_limit():
     (test_auth.py tests the limit itself with its own small limiter.)
     """
     routes_auth.eval_limiter.calls.clear()
+    routes_auth.login_limiter.calls.clear()  # every test logs in from the same address
     yield

@@ -24,11 +24,23 @@ ALLERGEN_WORDS = {
     "cashews": ["tree_nut"],
     "almond": ["tree_nut"],
     "almonds": ["tree_nut"],
+    "walnut": ["tree_nut"],
+    "walnuts": ["tree_nut"],
+    "pistachio": ["tree_nut"],
+    "pistachios": ["tree_nut"],
+    "hazelnut": ["tree_nut"],
+    "hazelnuts": ["tree_nut"],
     # dairy
     "dairy": ["dairy"],
     "milk": ["dairy"],
     "paneer": ["dairy"],
     "ghee": ["dairy"],
+    "lactose": ["dairy"],
+    "curd": ["dairy"],
+    "cheese": ["dairy"],
+    "butter": ["dairy"],
+    "cream": ["dairy"],
+    "yogurt": ["dairy"],
     # gluten
     "gluten": ["gluten"],
     "wheat": ["gluten"],
@@ -39,12 +51,21 @@ ALLERGEN_WORDS = {
     "prawns": ["shellfish"],
     "shrimp": ["shellfish"],
     "crab": ["shellfish"],
+    "lobster": ["shellfish"],
+    "lobsters": ["shellfish"],
     # the rest
     "egg": ["egg"],
     "eggs": ["egg"],
     "soy": ["soy"],
     "soya": ["soy"],
+    "soybean": ["soy"],
+    "soybeans": ["soy"],
+    "tofu": ["soy"],
 }
+
+
+# Food words that are not allergies. Saving one as an allergen would hide every dish.
+NOT_ALLERGENS = {"onion", "onions", "garlic", "sugar", "salt", "oil", "spice", "spicy", "chilli", "chillies"}
 
 
 def normalise_allergens(names: list[str]) -> tuple[list[str], list[str]]:

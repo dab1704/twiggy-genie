@@ -24,6 +24,10 @@ TOOLS = [
         "min_spice": {**_INT, "description": "0-5"}, "max_spice": {**_INT, "description": "0-5"},
         "sort": {"type": "string", "enum": ["distance", "eta", "rating", "price"]},
     }),
+    _tool("add_dietary_limits", "Save an allergy or diet the user states. Call BEFORE searching. Only adds limits.", {
+        "allergens": {"type": "array", "items": _TEXT, "description": "real allergies only, not dislikes"},
+        "diet": {"type": "string", "enum": ["nonveg", "eggetarian", "veg", "jain"]},
+    }),
     _tool("get_menu", "Dishes of one restaurant.", {
         "restaurant_id": _TEXT, "find": {**_TEXT, "description": "words in the dish name"},
     }, ("restaurant_id",)),
@@ -45,6 +49,7 @@ ALLOWED = {t["function"]["name"]: set(t["function"]["parameters"]["properties"])
 
 # The words shown to the user while a tool runs.
 LABELS = {
+    "add_dietary_limits": "Saving your allergy and diet",
     "search_restaurants": "Searching restaurants",
     "get_menu": "Reading the menu",
     "add_to_cart": "Adding to your cart",
@@ -83,6 +88,7 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
     if name == "search_restaurants":
         return {
             "note": result["note"],
+            "blocked": result["blocked"],
             "restaurants": [
                 {
                     "id": r["id"], "name": r["name"], "cuisine": r["cuisine"], "rating": r["rating"],
@@ -114,6 +120,7 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
         return {
             "order_id": result["id"], "status": result["status"], "total": result["total"],
             "eta_min": result["eta_min"], "can_cancel": result["can_cancel"],
+            "status_is_simulated": result["status_is_simulated"],
         }
     return result
 

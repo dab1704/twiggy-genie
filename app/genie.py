@@ -17,15 +17,18 @@ from mcp.client.streamable_http import streamable_http_client
 from app import genie_store, llm
 from app import genie_words as words
 from app.genie_tools import ALLOWED, LABELS, TOOLS, remove_untrusted, seen_dishes, shorten
+from app.limit_words import find_limits
 
 PROMPT = """You are Genie, the food ordering assistant of Twiggy.
 - Use tools for every fact about food. Never invent dishes, prices or ids.
+- If the user states an allergy or diet, call add_dietary_limits BEFORE searching, and tell them it was saved to their profile (the app shows that message for you). A dislike such as "no onions" is not an allergy: treat it as a normal request.
 - Clear enough request (like "a light jain lunch"): act. Search, add the best match, say what you added.
 - Exactly one match: act and say so. Two or more equally good matches, or too vague (like "something nice"): call ask_user once.
 - "for two" means quantity 2.
 - To swap a dish: find the replacement first, then call swap_dish.
 - You cannot place orders. When the user wants to order, call preview_order. The app asks them and places it after their yes.
 - Never say a dish is safe, or an order is placed, unless a tool result says so.
+- If what the user asked for is not listed and "blocked" or "note" explains why, tell them the reason and offer a safe alternative.
 - Never remove dishes unless the user asked.
 - If a restaurant or dish the user named does not exist, say so and offer close matches. Never substitute silently.
 - Reply in the user's language (English or Hinglish), in 1 to 3 short sentences. Do not ask "anything else?".
@@ -54,11 +57,11 @@ class ToolFailed(Exception):
 class Chat:
     """Everything about the message being answered. Nothing here outlives the message."""
 
-    def __init__(self, user_id: int, message: str, emit):
+    def __init__(self, user_id: int, message: str, emit, state: str, data: dict):
         self.user_id = user_id
         self.message = message
         self.emit = emit  # emit(event_name, data) sends one event to the browser
-        self.state, self.data = genie_store.load(user_id)
+        self.state, self.data = state, data
         self.lang = words.language(message)
         self.said: list[str] = []
         self.turn = llm.Turn()
@@ -98,6 +101,20 @@ class Chat:
         if cart["items"]:
             return "CART"
         return "ORDERED" if self.state == "ORDERED" else "BROWSING"
+
+
+# ---------- allergies and diet stated in chat ----------
+
+async def save_limits(chat: Chat, args: dict) -> dict:
+    """Save through MCP, and tell the user from code, so they always know their profile changed."""
+    result = await chat.tool("add_dietary_limits", args)
+    what = [f"allergy to {word}" for word in result["added_allergens"]]
+    if result["diet_changed"]:
+        what.append(f"{result['diet']} diet")
+    if what:
+        chat.data["dishes"] = []  # dishes found earlier may not be safe any more
+        chat.say(words.say(chat.lang, "saved", what=", ".join(what)))
+    return result
 
 
 # ---------- preview and order: code only ----------
@@ -206,7 +223,8 @@ async def swap(chat: Chat, args: dict) -> dict:
 
 async def run_model(chat: Chat, cart: dict, switch: dict | None) -> dict:
     """Let the model use tools until it answers. Returns what happened, for the code to act on."""
-    history = [{"role": m["role"], "content": m["content"]} for m in genie_store.messages(chat.user_id, last=10)]
+    recent = await genie_store.messages(chat.user_id, last=10)
+    history = [{"role": m["role"], "content": m["content"]} for m in recent]
     messages = [system_message(chat, cart, switch), *history]
     done = {"text": "", "asked": False, "preview": False, "max_total": None, "failed": False,
             "checked_food": False, "tracked": False}
@@ -257,6 +275,12 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         done["preview"] = True  # code does the preview after this loop
         done["max_total"] = args.get("max_total")
         return {"ok": "The app will show the preview and ask the user."}
+
+    if name == "add_dietary_limits":
+        try:
+            return await save_limits(chat, args)
+        except ToolFailed as error:
+            return {"error": f"{error.code}: {error.message}"}
 
     find = args.pop("find", "") if name == "get_menu" else ""
     if name == "search_restaurants":
@@ -312,6 +336,16 @@ async def agent(chat: Chat, cart: dict, was_waiting: bool, switch: dict | None) 
 # ---------- one message ----------
 
 async def answer(chat: Chat) -> None:
+    # First of all, without the model: a clearly stated allergy or diet is saved and enforced.
+    allergens, diet = find_limits(chat.message)
+    if allergens or diet:
+        try:
+            await save_limits(chat, {"allergens": allergens, **({"diet": diet} if diet else {})})
+        except ToolFailed as error:
+            chat.data.pop("confirm", None)
+            chat.say(words.say(chat.lang, "not_saved", why=error.message))
+            return
+
     cart = await chat.tool("view_cart", {}, show=False)
     waiting = chat.state == "AWAITING_CONFIRM" and "confirm" in chat.data
     switch = chat.data.pop("switch", None)  # only the very next message can answer it
@@ -329,8 +363,8 @@ async def answer(chat: Chat) -> None:
     if waiting and words.is_no(chat.message):
         chat.data.pop("max_total", None)
         chat.say(words.say(chat.lang, "not_ordered"))
-    elif not cart["items"] and words.is_only_a_quantity_change(chat.message):
-        chat.ask(words.say(chat.lang, "which_dish"), [])
+    elif not cart["items"] and words.only_a_quantity(chat.message):
+        chat.ask(words.say(chat.lang, "which_dish", count=words.only_a_quantity(chat.message)), [])
     else:
         await agent(chat, cart, waiting, switch)
 
@@ -339,8 +373,8 @@ async def handle_message(user_id: int, token: str, message: str, emit) -> None:
     """Answer one message, sending events as they happen. Always ends with "done" and frees the chat."""
     chat = None
     try:
-        genie_store.add_message(user_id, "user", message)
-        chat = Chat(user_id, message, emit)
+        await genie_store.add_message(user_id, "user", message)
+        chat = Chat(user_id, message, emit, *await genie_store.load(user_id))
         async with mcp_http(token) as http:
             async with Client(streamable_http_client(mcp_url(), http_client=http)) as client:
                 chat.mcp = client
@@ -351,10 +385,10 @@ async def handle_message(user_id: int, token: str, message: str, emit) -> None:
     finally:
         try:
             if chat is not None:
-                genie_store.save(user_id, chat.state, chat.data)
-                genie_store.record_llm_calls(user_id, chat.turn.records)
+                await genie_store.save(user_id, chat.state, chat.data)
+                await genie_store.record_llm_calls(user_id, chat.turn.records)
                 if chat.said:
-                    genie_store.add_message(user_id, "assistant", "\n".join(chat.said))
+                    await genie_store.add_message(user_id, "assistant", "\n".join(chat.said))
         finally:
-            genie_store.release(user_id)
+            await genie_store.release(user_id)
             emit("done", {"state": chat.state if chat else None})

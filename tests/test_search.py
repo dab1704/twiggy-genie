@@ -335,12 +335,10 @@ def test_synonyms_through_the_api(client):
     assert search(client, a, limit=20) == search(client, b, limit=20)
 
 
-def test_note_is_null_normally(client):
-    for diet, allergens in (("nonveg", []), ("veg", ["peanut", "nuts", "groundnut"])):
-        headers, _ = make_user(client, diet, allergens)
-        assert search_full(client, headers)["note"] is None
-    headers, _ = make_user(client, "veg", ["peanut"], city="Delhi")
-    assert search_full(client, headers, max_price=1)["note"] is None  # no results, but not because of fish
+def test_note_is_null_when_nothing_is_left_out(client):
+    headers, _ = make_user(client)
+    body = search_full(client, headers)
+    assert body["note"] is None and body["blocked"] is None
 
 
 def test_note_explains_an_untracked_allergen(client):

@@ -211,7 +211,7 @@ def test_preview_refuses_a_cart_that_is_no_longer_safe_or_in_area(client, engine
         change = {"diet": "veg"}
     else:
         dish = DISH_A1
-        change = {"city": "Mumbai"}
+        change = {"city": "Mumbai", "address": "1 Marine Drive"}
     headers = make_user(client)
     add(client, headers, dish["id"])
     client.put("/api/me", headers=headers, json=change)

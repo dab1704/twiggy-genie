@@ -1,6 +1,10 @@
 """The FastAPI app. Run it with:  uvicorn app.main:app"""
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -42,3 +46,14 @@ def health(session: Session = Depends(get_session)):
 # The MCP server lives at /mcp. It is added as a route (not mounted at "/") so our JSON 404 errors keep working.
 app.router.routes.append(Route("/mcp", endpoint=mcp_app))
 app.router.routes.append(Route("/.well-known/oauth-protected-resource/mcp", endpoint=mcp_app))
+
+
+# The website: built files from web/dist. Only "/" and "/assets" are used,
+# so /api, /mcp and our JSON 404 errors stay exactly the same.
+WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
+if WEB.exists():
+    app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def website():
+        return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})

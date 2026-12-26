@@ -8,7 +8,7 @@ YES = {
     "yes", "y", "yes please", "yeah", "yep", "confirm", "yes confirm", "confirm order", "confirm it",
     "ok order it", "okay order it", "ok order", "yes order it", "order it", "place order", "place the order",
     "yes place the order", "go ahead", "yes go ahead",
-    "haan", "han", "haa", "ha", "haan ji", "ji haan", "haan kar do", "haan order kar do", "order kar do",
+    "sure", "yup", "yes do it", "haan", "han", "haa", "haan ji", "ji haan", "haan bhai", "haan karo", "haan kar do", "haan order kar do", "order kar do",
     "kar do order", "हाँ", "हां", "जी हाँ",
 }
 NO = {
@@ -41,14 +41,23 @@ def language(message: str) -> str:
     return "en"
 
 
+_NUMBERS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "double": 2, "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5,
+}
+_NUMBER = r"(\d+|" + "|".join(_NUMBERS) + ")"
 _JUST_A_QUANTITY = re.compile(
-    r"(please )?(make (it|that|them) (two|three|four|five|double|\d+)|(do|teen|char|\d+) kar (do|dijiye|dena))( please)?"
+    rf"(?:please )?(?:make (?:it|that|them) {_NUMBER}|{_NUMBER} kar (?:do|dijiye|dena))(?: please)?"
 )
 
 
-def is_only_a_quantity_change(message: str) -> bool:
-    """"make it two" and nothing else."""
-    return bool(_JUST_A_QUANTITY.fullmatch(clean(message)))
+def only_a_quantity(message: str) -> int | None:
+    """The number in "make it five" when the message says nothing else, otherwise None."""
+    found = _JUST_A_QUANTITY.fullmatch(clean(message))
+    if not found:
+        return None
+    word = found.group(1) or found.group(2)
+    return _NUMBERS.get(word) or int(word)
 
 
 def claims_order_placed(text: str) -> bool:
@@ -64,7 +73,9 @@ def claims_safe(text: str) -> bool:
 
 SENTENCES = {
     "en": {
-        "which_dish": "Your cart is empty. Which dish would you like two of?",
+        "which_dish": "Your cart is empty. Which dish would you like {count} of?",
+        "saved": "I saved this to your profile: {what}. You can change it only on the profile page.",
+        "not_saved": "I could not save your allergy or diet, so I have not done anything else. {why}",
         "not_ordered": "Okay, I have not ordered. Your cart is as you left it.",
         "preview": "Here is your order from {restaurant}:\n{lines}\nTotal: Rs {total}. Delivery in about {eta} minutes to "
                    "{address}.\nShall I place this order? (yes / no, or tell me what to change)",
@@ -80,7 +91,9 @@ SENTENCES = {
         "place_failed": "I could not reach the ordering system. Say yes again: it will not create a second order.",
     },
     "hi": {
-        "which_dish": "Aapka cart khaali hai. Kaunsi dish do chahiye?",
+        "which_dish": "Aapka cart khaali hai. Kaunsi dish {count} chahiye?",
+        "saved": "Maine aapke profile mein save kar diya: {what}. Ise sirf profile page par badal sakte hain.",
+        "not_saved": "Aapki allergy ya diet save nahi ho payi, isliye maine aur kuch nahi kiya. {why}",
         "not_ordered": "Theek hai, order nahi kiya. Aapka cart waisa hi hai.",
         "preview": "{restaurant} se aapka order:\n{lines}\nTotal: Rs {total}. Lagbhag {eta} minute mein {address} par "
                    "pahunchega.\nOrder kar doon? (haan / nahi, ya batayein kya badalna hai)",

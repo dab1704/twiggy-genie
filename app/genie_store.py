@@ -1,12 +1,16 @@
 """Genie's memory, all in the database, so a restart loses nothing.
 
 Each function opens its own short session, so no connection is held while we wait for a model.
+The database calls are slow and blocking, so each one runs in a worker thread (@in_worker_thread).
+That way one chat never pauses the whole server. Callers must "await" them.
 """
 from datetime import timedelta
+from functools import wraps
 
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.db import get_engine
 from app.models import ChatMessage, ChatSession, LLMCall, now_utc
@@ -20,6 +24,15 @@ def open_session() -> Session:
     return Session(get_engine())
 
 
+def in_worker_thread(function):
+    @wraps(function)
+    async def wrapper(*args, **kwargs):
+        return await run_in_threadpool(function, *args, **kwargs)
+
+    return wrapper
+
+
+@in_worker_thread
 def claim(user_id: int) -> bool:
     """Mark this user's chat as busy. False if a message is already being handled."""
     with open_session() as session:
@@ -40,12 +53,14 @@ def claim(user_id: int) -> bool:
         return result.rowcount == 1
 
 
+@in_worker_thread
 def release(user_id: int) -> None:
     with open_session() as session:
         session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(busy_until=None))
         session.commit()
 
 
+@in_worker_thread
 def load(user_id: int) -> tuple[str, dict]:
     """(state, data)."""
     with open_session() as session:
@@ -53,18 +68,21 @@ def load(user_id: int) -> tuple[str, dict]:
         return (chat.state, dict(chat.data)) if chat else ("BROWSING", {})
 
 
+@in_worker_thread
 def save(user_id: int, state: str, data: dict) -> None:
     with open_session() as session:
         session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(state=state, data=data))
         session.commit()
 
 
+@in_worker_thread
 def add_message(user_id: int, role: str, content: str) -> None:
     with open_session() as session:
         session.add(ChatMessage(user_id=user_id, role=role, content=content))
         session.commit()
 
 
+@in_worker_thread
 def messages(user_id: int, last: int = 100) -> list[dict]:
     with open_session() as session:
         rows = session.scalars(
@@ -73,6 +91,7 @@ def messages(user_id: int, last: int = 100) -> list[dict]:
         return [{"role": m.role, "content": m.content, "created_at": m.created_at.isoformat()} for m in reversed(rows)]
 
 
+@in_worker_thread
 def reset(user_id: int) -> None:
     """Forget the chat and any pending confirmation. The cart and orders are not touched."""
     with open_session() as session:
@@ -81,6 +100,7 @@ def reset(user_id: int) -> None:
         session.commit()
 
 
+@in_worker_thread
 def record_llm_calls(user_id: int, records: list[dict]) -> None:
     if not records:
         return

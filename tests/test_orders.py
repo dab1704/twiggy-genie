@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Confirmation, Order, OrderItem
 
-PREP, TRAVEL = 10, 15  # minutes. Stage starts: ACCEPTED 75 s, PREPARING 150 s, OUT_FOR_DELIVERY 600 s, DELIVERED 1500 s.
+PREP, TRAVEL = 10, 15  # minutes (the real ETA). Status clock: ACCEPTED 75 s, PREPARING 150 s, OUT 210 s, DELIVERED 270 s.
 ADDRESS = "Twiggy test address, Bengaluru"
 
 
@@ -70,6 +70,7 @@ def test_order_detail(client, engine):
     assert body["restaurant"]["id"] == "R001" and body["total"] == 700
     assert body["eta"] == {"prep_min": PREP, "travel_min": TRAVEL, "eta_min": 25}
     assert body["delivery_address"] == ADDRESS and body["can_cancel"] is True
+    assert body["status_is_simulated"] is True and body["eta_min"] == PREP + TRAVEL
     assert body["items"][0] == {"dish_id": "D0001", "name": "Mysore Masala Dosa", "unit_price": 200, "quantity": 2, "line_total": 400}
     assert [s["status"] for s in body["timeline"]] == ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
     assert [s["reached"] for s in body["timeline"]] == [True, True, False, False, False]
@@ -85,7 +86,7 @@ def test_list_shows_newest_first_with_live_status(client, engine):
 
 @pytest.mark.parametrize(
     "age, status",
-    [(10, "PLACED"), (100, "ACCEPTED"), (300, "PREPARING"), (900, "OUT_FOR_DELIVERY"), (2000, "DELIVERED")],
+    [(10, "PLACED"), (100, "ACCEPTED"), (180, "PREPARING"), (240, "OUT_FOR_DELIVERY"), (300, "DELIVERED")],
 )
 def test_each_status_through_the_api(client, engine, age, status):
     headers, user_id = make_user(client)
@@ -145,7 +146,7 @@ def test_cancel_works_while_placed_or_accepted(client, engine, age):
     assert client.get("/api/orders", headers=headers).json()["orders"][0]["status"] == "CANCELLED"
 
 
-@pytest.mark.parametrize("age, status", [(151, "PREPARING"), (700, "OUT_FOR_DELIVERY"), (2000, "DELIVERED")])
+@pytest.mark.parametrize("age, status", [(151, "PREPARING"), (220, "OUT_FOR_DELIVERY"), (300, "DELIVERED")])
 def test_cancel_is_refused_after_that(client, engine, age, status):
     headers, user_id = make_user(client)
     order_id = insert_order(engine, user_id, age_seconds=age)

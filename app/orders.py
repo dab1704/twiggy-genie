@@ -20,7 +20,7 @@ def _fast_sim() -> bool:
 
 
 def _status(order: Order, now: datetime) -> str:
-    return order_status(order.placed_at, now, order.prep_minutes, order.eta_minutes, order.cancelled_at, _fast_sim())
+    return order_status(order.placed_at, now, order.cancelled_at, _fast_sim())
 
 
 def _summary(session: Session, order: Order, now: datetime) -> dict:
@@ -31,7 +31,8 @@ def _summary(session: Session, order: Order, now: datetime) -> dict:
         "restaurant": {"id": restaurant.id, "name": restaurant.name},
         "total": order.total,
         "placed_at": order.placed_at,
-        "eta_min": order.eta_minutes,
+        "eta_min": order.eta_minutes,  # the real prep + travel time
+        "status_is_simulated": True,  # the status follows the demo clock in order_status.py
     }
 
 
@@ -54,7 +55,7 @@ def _detail(session: Session, order: Order, now: datetime) -> dict:
         "delivery_address": order.delivery_address,
         "cancelled_at": order.cancelled_at,
         "can_cancel": status in CAN_CANCEL,
-        "timeline": timeline(order.placed_at, now, order.prep_minutes, order.eta_minutes, order.cancelled_at, _fast_sim()),
+        "timeline": timeline(order.placed_at, now, order.cancelled_at, _fast_sim()),
     }
 
 

@@ -7,37 +7,22 @@ from datetime import datetime, timedelta
 STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
 CAN_CANCEL = ("PLACED", "ACCEPTED")
 
-PLACED_SECONDS = 75    # PLACED lasts 75 s, then ACCEPTED
-ACCEPTED_SECONDS = 75  # ACCEPTED lasts 75 s, then PREPARING
+# The status clock is SIMULATED, so a whole order can be watched in a demo. It is not the ETA:
+# the ETA shown to users stays the real prep + travel time. Seconds after placed_at:
+STARTS = {"PLACED": 0, "ACCEPTED": 75, "PREPARING": 150, "OUT_FOR_DELIVERY": 210, "DELIVERED": 270}
 
 # FAST_SIM=1: the whole lifecycle takes 20 seconds. For our own evals only.
 FAST_STARTS = {"PLACED": 0, "ACCEPTED": 3, "PREPARING": 6, "OUT_FOR_DELIVERY": 12, "DELIVERED": 20}
 
 
-def stage_starts(prep_minutes: int, eta_minutes: int, fast_sim: bool = False) -> dict[str, int]:
+def stage_starts(fast_sim: bool = False) -> dict[str, int]:
     """Seconds after placed_at at which each stage begins."""
-    if fast_sim:
-        return dict(FAST_STARTS)
-    accepted = PLACED_SECONDS
-    preparing = PLACED_SECONDS + ACCEPTED_SECONDS
-    # PREPARING lasts until the prep time ends, OUT_FOR_DELIVERY until the ETA.
-    # max() keeps the stages in order even for a very short prep time or a zero travel time.
-    out_for_delivery = max(preparing, prep_minutes * 60)
-    delivered = max(out_for_delivery, eta_minutes * 60)
-    return {
-        "PLACED": 0,
-        "ACCEPTED": accepted,
-        "PREPARING": preparing,
-        "OUT_FOR_DELIVERY": out_for_delivery,
-        "DELIVERED": delivered,
-    }
+    return dict(FAST_STARTS if fast_sim else STARTS)
 
 
 def order_status(
     placed_at: datetime,
     now: datetime,
-    prep_minutes: int,
-    eta_minutes: int,
     cancelled_at: datetime | None = None,
     fast_sim: bool = False,
 ) -> str:
@@ -45,7 +30,7 @@ def order_status(
     if cancelled_at is not None:
         return "CANCELLED"
     elapsed = (now - placed_at).total_seconds()
-    starts = stage_starts(prep_minutes, eta_minutes, fast_sim)
+    starts = stage_starts(fast_sim)
     status = "PLACED"
     for stage in STAGES:  # the last stage whose start has passed
         if elapsed >= starts[stage]:
@@ -56,8 +41,6 @@ def order_status(
 def timeline(
     placed_at: datetime,
     now: datetime,
-    prep_minutes: int,
-    eta_minutes: int,
     cancelled_at: datetime | None = None,
     fast_sim: bool = False,
 ) -> list[dict]:
@@ -65,7 +48,7 @@ def timeline(
 
     A cancelled order shows only the stages reached before the cancel, then CANCELLED.
     """
-    starts = stage_starts(prep_minutes, eta_minutes, fast_sim)
+    starts = stage_starts(fast_sim)
     end = cancelled_at if cancelled_at is not None else now
     entries = []
     for stage in STAGES:

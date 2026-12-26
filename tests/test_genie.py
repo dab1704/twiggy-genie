@@ -3,6 +3,7 @@
 The fake replaces only the HTTP connection to the model, so llm.py, the agent, the real MCP client,
 the real /mcp server and the test database all run as they normally would.
 """
+import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -162,21 +163,23 @@ def flags_sent(monkeypatch):
 
 # ---------- words the code understands (no database) ----------
 
-@pytest.mark.parametrize("message", ["yes", "Yes!", "haan", "confirm", "ok order it", "हाँ"])
+@pytest.mark.parametrize("message", ["yes", "Yes!", "haan", "confirm", "ok order it", "हाँ", "sure", "yup", "yes do it", "haan bhai", "haan karo"])
 def test_plain_yes(message):
     assert words.is_yes(message)
 
 
 @pytest.mark.parametrize("message", [
     "yes but make it two", "yes, add a raita", "haan lekin do kar do", "ok", "no", "yesterday", "don't say yes",
+    "ha", "Ha!", "ha ha", "sure, but make it two",
 ])
 def test_not_a_plain_yes(message):
     assert not words.is_yes(message)
 
 
 def test_quantity_only_messages():
-    assert words.is_only_a_quantity_change("make it two") and words.is_only_a_quantity_change("do kar do")
-    assert not words.is_only_a_quantity_change("order a biryani and make it two")
+    assert words.only_a_quantity("make it two") == 2 and words.only_a_quantity("do kar do") == 2
+    assert words.only_a_quantity("Make it five!") == 5 and words.only_a_quantity("make that 7") == 7
+    assert words.only_a_quantity("order a biryani and make it two") is None
 
 
 # ---------- the states, yes, no, edit ----------
@@ -452,13 +455,13 @@ def test_reset_forgets_the_chat_but_not_the_cart(client, engine, model):
 def test_only_one_message_at_a_time(client, model):
     user = new_user(client)
     uid = user_id(client, user)
-    assert genie_store.claim(uid)
+    assert asyncio.run(genie_store.claim(uid))
     try:
         response = client.post("/api/chat", headers=user, json={"message": "hi"})
         assert response.status_code == 409 and response.json()["error"]["code"] == "BUSY"
         assert client.delete("/api/chat", headers=user).status_code == 409
     finally:
-        genie_store.release(uid)
+        asyncio.run(genie_store.release(uid))
 
 
 def test_chat_needs_a_token(client, model):
@@ -554,3 +557,22 @@ def test_a_spending_limit_does_not_carry_into_the_next_order(client, engine, mod
     chat(client, user, "yes")
     assert "Order placed" in chat(client, user, "yes").text  # the second yes answers the over-limit question
     assert previewed(client, model, user).all("preview")[0]["budget_limit"] is None
+
+
+def test_database_calls_run_off_the_event_loop(client, engine, model, monkeypatch):
+    on_the_loop = []
+
+    def watched_session():
+        try:
+            asyncio.get_running_loop()
+            on_the_loop.append(True)  # this thread is running the server's event loop: it would block
+        except RuntimeError:
+            on_the_loop.append(False)
+        return Session(engine)
+
+    monkeypatch.setattr(genie_store, "open_session", watched_session)
+    user = new_user(client)
+    previewed(client, model, user)
+    client.get("/api/chat", headers=user)
+    client.delete("/api/chat", headers=user)
+    assert on_the_loop and not any(on_the_loop)

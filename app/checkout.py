@@ -23,6 +23,7 @@ from app.models import Confirmation, Order, OrderItem, User, now_utc
 
 CONFIRMATION_LIFETIME = timedelta(minutes=10)
 HIGH_VALUE_LIMIT = 2000  # rupees: a total ABOVE this needs high_value_confirmed
+MAX_TOTAL = 2**31 - 1  # the largest number the database column holds
 
 # What to tell the user to do next, for each problem that view_cart can report.
 NEXT_STEP = {
@@ -49,8 +50,8 @@ def _check_max_total(max_total) -> int | None:
         return None
     if isinstance(max_total, float) and max_total.is_integer():
         max_total = int(max_total)
-    if isinstance(max_total, bool) or not isinstance(max_total, int) or max_total < 1:
-        raise AppError("INVALID_INPUT", "max_total must be a whole number of rupees, 1 or more. Send it again, or leave it out.")
+    if isinstance(max_total, bool) or not isinstance(max_total, int) or not 1 <= max_total <= MAX_TOTAL:
+        raise AppError("INVALID_INPUT", "max_total must be a whole number of rupees, from 1 to 2147483647. Send it again, or leave it out.")
     return max_total
 
 
