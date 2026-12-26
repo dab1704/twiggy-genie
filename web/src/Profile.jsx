@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api.js";
+import ConnectApp from "./ConnectApp.jsx";
 import ProfileFields from "./ProfileFields.jsx";
 
 export default function Profile({ me, setMe }) {
@@ -19,11 +20,12 @@ export default function Profile({ me, setMe }) {
     <main className="page rules-page">
       <div><h1>Your rules</h1>
       <p className="lead">The server checks these on every dish and every order. The AI can make them stricter, never looser.</p></div>
-      <form onSubmit={save}>
+      <div><form onSubmit={save}>
         <ProfileFields value={value} onChange={(v) => { setValue(v); setNote({ text: "", bad: false }); }} withAddress />
         <p className={note.bad ? "error" : "good"} role="status">{note.text}</p>
         <div className="row"><button className="main">Save</button>{me.address && <a className="line" href="#order">Back to ordering</a>}</div>
       </form>
+      <ConnectApp /></div>
     </main>
   );
 }

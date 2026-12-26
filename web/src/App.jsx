@@ -6,9 +6,11 @@ import Start from "./Start.jsx";
 import Order from "./Order.jsx";
 import Lab from "./Lab.jsx";
 import Profile from "./Profile.jsx";
+import Approve from "./Approve.jsx";
 
 const PAGES = { order: Order, lab: Lab, profile: Profile };
-const pageFromUrl = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "order");
+// #approve/ID is the link an outside AI app gives to its user.
+const pageFromUrl = () => { const name = location.hash.slice(1); return PAGES[name] || name.startsWith("approve/") ? name : "order"; };
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(hasToken());
@@ -30,12 +32,13 @@ export default function App() {
   }, []);
   useEffect(() => { if (signedIn) loadMe(); }, [signedIn, loadMe]);
 
-  if (!signedIn) return <Start onReady={(words) => { setFirstWords(words || ""); location.hash = "order"; scrollTo(0, 0); setSignedIn(true); }} />;
+  if (!signedIn) return <Start onReady={(words) => { setFirstWords(words || ""); if (!page.startsWith("approve/")) location.hash = "order"; scrollTo(0, 0); setSignedIn(true); }} />;
   if (!me) return (
     <main className="wait"><p role="status">{problem || "Opening the kitchen"}</p>{problem && <button className="line" onClick={loadMe}>Try again</button>}</main>
   );
 
-  const Page = me.city && me.address ? PAGES[page] : Profile; // no address yet: ask for it first
+  const approvalId = page.startsWith("approve/") ? page.slice(8) : null;
+  const Page = approvalId ? Approve : me.city && me.address ? PAGES[page] : Profile; // no address yet: ask for it first
   const link = (id, Icon, name) => <a href={`#${id}`} aria-current={page === id ? "page" : undefined}><Icon size={18} strokeWidth={1.75} aria-hidden="true" /><span>{name}</span></a>;
   return (
     <div className="app">
@@ -45,7 +48,7 @@ export default function App() {
         <a className="rules" href="#profile" title="Your rules">{profileLine(me)}</a>
         <button className="icon" aria-label="Log out" onClick={() => { setToken(null); setSignedIn(false); setMe(null); scrollTo(0, 0); }}><LogOut size={18} strokeWidth={1.75} /></button>
       </header>
-      <Page me={me} setMe={setMe} reloadMe={loadMe} firstWords={firstWords} onFirstWords={() => setFirstWords("")} />
+      <Page approvalId={approvalId} me={me} setMe={setMe} reloadMe={loadMe} firstWords={firstWords} onFirstWords={() => setFirstWords("")} />
     </div>
   );
 }

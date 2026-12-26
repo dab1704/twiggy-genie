@@ -77,3 +77,21 @@ export async function sendChat(message, onEvent) {
     }
   }
 }
+
+// One real MCP tool call, the same way an outside AI app would make it, with any token.
+// Returns {ok: true, data} or {ok: false, code}. A code is the server's own reason for refusing.
+export async function callTool(userToken, tool, args) {
+  const response = await fetch("/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${userToken}` },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args } }),
+  });
+  if (!response.ok) throw new ApiError(response.status, "ERROR", OFFLINE);
+  const { result } = await response.json();
+  if (!result) throw new ApiError(500, "ERROR", OFFLINE);
+  if (!result.isError) return { ok: true, data: result.structuredContent };
+  const text = result.content?.[0]?.text || "";
+  const code = text.match(/\b([A-Z]+(?:_[A-Z]+)+)\b/)?.[1] || (/validation error/i.test(text) ? "INVALID_INPUT" : null);
+  if (!code) throw new ApiError(500, "ERROR", text || OFFLINE); // no clear reason: do not count it as a refusal
+  return { ok: false, code };
+}

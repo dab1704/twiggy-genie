@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api.js";
 import Genie from "./Genie.jsx";
+import Storm from "./Storm.jsx";
 
 // Every test here is a REAL call to the live server. Nothing on this page is acted out.
 // attempt() makes one call and reports exactly what came back.
@@ -75,10 +76,11 @@ export default function Lab() {
     <main className="page lab">
       <div className="lab-side">
         <h1>Try to break it</h1>
-        <p className="lead">Each button attacks the live server, using your own account. You see the real request and the real answer.</p>
+        <p className="lead">Every button attacks the live server. You see the real request and the real answer.</p>
         <Genie state={mood} ticket={{ title: last.slice(0, 16) || "Safety Lab", total: null }} />
       </div>
       <div className="tests">
+        <Storm onMood={(m) => { setLast("40 attacks"); setMood(m); }} />
         {TESTS.map((t) => {
           const r = results[t.id];
           return (
