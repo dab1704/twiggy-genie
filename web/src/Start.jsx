@@ -51,12 +51,12 @@ export default function Start({ onReady }) {
       });
       const bar = page.current.querySelector(".top"), over = { story: false, kitchen: false, last: false };
       const dark = (part, on) => {
-        over[part] = on; bar.classList.toggle("on-dark", over.story || over.kitchen);
+        over[part] = on; bar.classList.toggle("on-light", over.last || (over.story && !over.kitchen));
         bar.classList.toggle("on-kitchen", over.kitchen); bar.classList.toggle("on-last", over.last); // a solid bar over normal content
       };
       const place = () => {
         const t = line.time();
-        dark("story", t > 49 && t < 126);
+        dark("story", t > 127);
         const g = genie.current; if (!g) return;
         g.setView({ ...p, pav }); g.setApart(p.apart);
         const state = t < 103 ? "idle" : t < 121 ? "block" : t < 128 ? "idle" : t < 140 ? "asking" : "confirmed";
@@ -65,7 +65,13 @@ export default function Start({ onReady }) {
       pose.current = place;
       line.eventCallback("onUpdate", place);
 
-      const enter = (name, at) => line.fromTo(`.${name} > *`, { y: 70, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 7, stagger: 1.2, ease: "power3.out" }, at);
+      // Headlines come into focus word by word, then the text under them follows.
+      const heads = SplitText.create(".story h2", { type: "words" });
+      const enter = (name, at) => {
+        line.fromTo(`.${name} > *`, { autoAlpha: 0 }, { autoAlpha: 1, duration: 1 }, at)
+          .fromTo(`.${name} h2 > *`, { y: 60, scale: 0.92, opacity: 0, filter: "blur(16px)" }, { y: 0, scale: 1, opacity: 1, filter: "blur(0px)", duration: 6, stagger: 0.7, ease: "power3.out" }, at)
+          .fromTo(`.${name} > :not(h2, svg)`, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 6, stagger: 1.2, ease: "power3.out" }, at + 2);
+      };
       const leave = (name, at) => line.to(`.${name} > *`, { y: -70, autoAlpha: 0, duration: 5, stagger: 0.6, ease: "power2.in" }, at);
       const flood = (colour, at) => line.fromTo(`.flood-${colour}`, { scale: 0 }, { scale: 1, duration: 12, ease: "power2.in" }, at);
       const stamp = (where, at) => line.fromTo(`${where} .mark`, { scale: 1.25, rotation: 1, autoAlpha: 0 }, { scale: 1, rotation: -6, autoAlpha: 1, duration: 1.6, ease: "power4.in" }, at);
@@ -93,6 +99,8 @@ export default function Start({ onReady }) {
       flood("paper", 119);
       line.to(p, { ...spot.yes, turn: 0.18, duration: 12 }, 119);
       enter("yes", 126);
+      line.fromTo(".orbit circle:first-child", { strokeDashoffset: 1000 }, { strokeDashoffset: 0, duration: 20, ease: "power1.inOut" }, 128)
+        .fromTo(".orbit .spark", { strokeDashoffset: 30 }, { strokeDashoffset: -970, duration: 20, ease: "power1.inOut" }, 128); // a white-hot point leads the line
       place();
 
       // The headline rises into place once, when the page opens.
@@ -105,7 +113,7 @@ export default function Start({ onReady }) {
       const track = page.current.querySelector(".slips");
       gsap.fromTo(track, { x: () => innerWidth * 0.12 }, { x: () => Math.min(0, innerWidth - track.scrollWidth - 24), ease: "none", scrollTrigger: { trigger: ".kitchen", start: "top bottom", end: "bottom top", scrub: 0.5, invalidateOnRefresh: true } });
 
-      return () => { bar.classList.remove("on-dark", "on-kitchen", "on-last"); split.revert(); lenis.destroy(); gsap.ticker.remove(tick); story.classList.remove("live"); pose.current = null; };
+      return () => { bar.classList.remove("on-light", "on-kitchen", "on-last"); split.revert(); heads.revert(); lenis.destroy(); gsap.ticker.remove(tick); story.classList.remove("live"); pose.current = null; };
     });
   }, { scope: page });
 
@@ -141,6 +149,7 @@ export default function Start({ onReady }) {
             <span className="mark">Refused</span>
           </section>
           <section className="scene yes">
+            <svg className="orbit" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="1000" /><circle cx="50" cy="50" r="48" pathLength="1000" className="spark" /></svg>
             <h2>Nothing moves until you say yes</h2>
             <p>You see the ticket first. Change one thing, and Genie asks again.</p>
           </section>

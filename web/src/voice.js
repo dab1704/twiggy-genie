@@ -16,7 +16,7 @@ export function listen({ onText, onEnd }) {
 
 export function speak(text) {
   speechSynthesis.cancel();
-  const words = new SpeechSynthesisUtterance(text.replace(/Rs /g, "rupees ").replace(/\(.*?\)/g, ""));
+  const words = new SpeechSynthesisUtterance(text.replace(/(?:₹|\bRs\.? ?)([\d,]+)/g, "$1 rupees").replace(/\(.*?\)/g, ""));
   words.lang = "en-IN";
   speechSynthesis.speak(words);
 }

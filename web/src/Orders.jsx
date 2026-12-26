@@ -4,13 +4,14 @@ import { STAGES, rupees, time } from "./words.js";
 
 const OVER = ["DELIVERED", "CANCELLED"];
 
-export default function Orders({ refresh }) {
+export default function Orders({ refresh, onCount }) {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
       const list = (await api("GET", "/api/orders")).orders.slice(0, 3);
+      onCount?.(list.length);
       setOrders(await Promise.all(list.map((o) => api("GET", `/api/orders/${o.id}`))));
       setError("");
     } catch (e) { setError(e.message); }

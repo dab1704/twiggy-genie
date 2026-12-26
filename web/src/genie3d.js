@@ -24,7 +24,7 @@ export function createGenie(THREE, canvas, options = {}) {
 
   // Soft studio reflections, so the steel looks like steel.
   const room = new THREE.Scene();
-  room.background = new THREE.Color(0x7f8a85);
+  room.background = new THREE.Color(0x6b645d);
   const panel = (x, y, z, w, h, power) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }));
@@ -35,13 +35,14 @@ export function createGenie(THREE, canvas, options = {}) {
   const env = pmrem.fromScene(room, 0.03);
   scene.environment = env.texture;
   const key = new THREE.DirectionalLight(0xfff3dc, 1.6); key.position.set(-3, 5, 6); scene.add(key);
+  const flame = new THREE.DirectionalLight(0xff8a1e, 2.6); flame.position.set(5, 1, -4); scene.add(flame); // warm edge light, so steel stands out from black
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.normalBias = 0.03; key.shadow.bias = -0.0002;
   Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 }); key.shadow.camera.updateProjectionMatrix(); scene.add(key.target);
 
   const mat = (color, metalness, roughness) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
-  const steel = mat(0xd9dfdc, 1, 0.24), rim = mat(0xeef2f0, 1, 0.14), dark = mat(0x14201b, 0, 0.3);
-  const turmeric = mat(0xf0b429, 0, 0.42), leaf = new THREE.MeshPhysicalMaterial({ color: 0x17613c, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.12 }), chilli = mat(0xd9695f, 0, 0.8);
+  const steel = mat(0xd9dfdc, 1, 0.24), rim = mat(0xeef2f0, 1, 0.14), dark = mat(0x14100c, 0, 0.3);
+  const turmeric = mat(0xf6e3c2, 0, 0.42), leaf = new THREE.MeshPhysicalMaterial({ color: 0xff7a08, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.12 }), chilli = mat(0xd9695f, 0, 0.8);
   const crust = mat(0xc98232, 0, 0.7), syrup = mat(0x7a3413, 0.05, 0.22), rice = mat(0xfff1cf, 0, 0.7), saffron = mat(0xf2a01d, 0, 0.6), herb = mat(0x4d9a3a, 0, 0.6);
 
   const root = new THREE.Group(); scene.add(root);
@@ -151,9 +152,9 @@ export function createGenie(THREE, canvas, options = {}) {
   const drawTicket = () => {
     const c = paper.getContext("2d");
     c.fillStyle = "#fffefa"; c.fillRect(0, 0, 384, 480);
-    c.fillStyle = "#18201c"; c.textAlign = "center"; c.font = "34px 'Courier Prime', monospace";
+    c.fillStyle = "#14100c"; c.textAlign = "center"; c.font = "34px 'Courier Prime', monospace";
     c.fillText(String(slip.title).slice(0, 17), 192, 72);
-    c.strokeStyle = "#a9b2ad"; c.lineWidth = 3; c.setLineDash([10, 8]);
+    c.strokeStyle = "#b9afa1"; c.lineWidth = 3; c.setLineDash([10, 8]);
     for (const y of [12, 104, 350, 468]) { c.beginPath(); c.moveTo(y === 104 || y === 350 ? 36 : 0, y); c.lineTo(y === 104 || y === 350 ? 348 : 384, y); c.stroke(); }
     c.setLineDash([]); c.font = "20px 'Courier Prime', monospace";
     (slip.items || []).slice(0, 4).forEach((item, i) => { // the real dishes on this ticket
@@ -161,9 +162,9 @@ export function createGenie(THREE, canvas, options = {}) {
       c.textAlign = "left"; c.fillText(name.length > 22 ? name.slice(0, 21) + "\u2026" : name, 32, y); c.textAlign = "right"; c.fillText(String(item.line_total), 352, y);
     });
     c.textAlign = "center";
-    if (slip.total != null) { c.fillStyle = "#18201c"; c.font = "46px 'Courier Prime', monospace"; c.fillText("\u20B9" + slip.total, 192, 418); }
+    if (slip.total != null) { c.fillStyle = "#14100c"; c.font = "46px 'Courier Prime', monospace"; c.fillText("\u20B9" + slip.total, 192, 418); }
     if (stampText) {
-      const color = stampText === "Confirmed" ? "#1f6b45" : "#b3261e";
+      const color = stampText === "Confirmed" ? "#14100c" : "#b92a0e";
       c.save(); c.translate(192, 236); c.rotate(-0.2); c.fillStyle = "#fffefa"; c.fillRect(-150, -44, 300, 88);
       c.strokeStyle = c.fillStyle = color; c.lineWidth = 8; c.strokeRect(-150, -44, 300, 88);
       c.font = "bold 46px 'Courier Prime', monospace"; c.textBaseline = "middle"; c.fillText(stampText, 0, 4); c.restore();
@@ -200,6 +201,7 @@ export function createGenie(THREE, canvas, options = {}) {
     refused:   { left: [-1.12, -1.3, 1.6, -0.1], right: [0.95, 0.1, 1.75, 0], lean: -0.08, look: 0, tip: 0, lid: 0, ticket: 1, eye: 0.8, brow: -0.06, slope: -0.32, smile: 0, oh: 0.45 },
   };
   POSES.block = { ...POSES.refused, left: [-1.6, -0.5, 0.35, 0.35], right: [1.3, 0.72, 1.3, -0.12], ticket: 0, smile: 0, oh: 0.6 }; // refused, without a ticket
+  POSES.cheer = { ...POSES.confirmed, ticket: 0, left: [-1.5, 0.95, 0.4, 0.3] }; // happy, when the page itself shows the ticket
   const copy = (p) => ({ ...p, left: [...p.left], right: [...p.right] });
   let state = "idle", now = copy(POSES.idle), since = 0, clock = 0, last = 0, twist = 0, nextBlink = 2, frame = 0, visible = true;
   let baseZ = 11.6, level = 0;
@@ -219,8 +221,8 @@ export function createGenie(THREE, canvas, options = {}) {
       if (Array.isArray(goal[name])) goal[name].forEach((v, i) => { now[name][i] += (v - now[name][i]) * k; });
       else now[name] += (goal[name] - now[name]) * k;
     }
-    const jump = state === "confirmed" && since < 0.9 ? Math.sin((since / 0.9) * Math.PI) * 0.55 : 0;
-    const spin = state === "confirmed" && since < 0.9 ? (1 - Math.pow(1 - since / 0.9, 3)) * Math.PI * 2 : 0;
+    const jump = (state === "confirmed" || state === "cheer") && since < 0.9 ? Math.sin((since / 0.9) * Math.PI) * 0.55 : 0;
+    const spin = (state === "confirmed" || state === "cheer") && since < 0.9 ? (1 - Math.pow(1 - since / 0.9, 3)) * Math.PI * 2 : 0;
     const shake = (state === "refused" || state === "block") && since < 0.9 ? Math.sin(since * 21) * 0.24 * (1 - since / 0.9) : 0;
     root.position.y = 0.1 + Math.sin(clock * 1.7) * 0.07 + jump;
     root.rotation.set(now.lean + mouse.y * 0.07, mouse.x * 0.2 + spin + view.turn, Math.sin(clock * 0.9) * 0.018);
