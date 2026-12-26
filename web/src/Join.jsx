@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api, setToken } from "./api.js";
 import ProfileFields from "./ProfileFields.jsx";
@@ -16,7 +16,11 @@ export default function Join({ mode, setMode, onReady, onClose, request }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false); // show the password
+  const first = useRef(null);
   const now = MODES[mode];
+
+  useEffect(() => { if (matchMedia("(min-width: 900px)").matches) first.current?.focus(); }, [mode]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -50,16 +54,26 @@ export default function Join({ mode, setMode, onReady, onClose, request }) {
           <div className="tabs">{Object.entries(MODES).map(([id, m]) => <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setMode(id); setError(""); }}>{m.tab}</button>)}</div>
           <button type="button" className="icon" aria-label="Close" onClick={onClose}><X size={24} strokeWidth={1.75} /></button>
         </div>
-        <div className="join-body">
+        <div className={`join-body ${mode}`}>
           {mode !== "guest" && (
-            <div className="rules-form">
-              <label className="rule"><span>Email</span><input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-              <label className="rule"><span>Password</span><input type="password" minLength={mode === "signup" ? 8 : 1} maxLength={72} required autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder={mode === "signup" ? "8 letters or more" : ""} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            <div className="boxes">
+              <label>Email
+                <input ref={first} type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </label>
+              <label>Password
+                <span className="secret">
+                  <input aria-label="Password" type={shown ? "text" : "password"} minLength={mode === "signup" ? 8 : 1} maxLength={72} required autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder={mode === "signup" ? "8 characters or more" : "Your password"} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" aria-label={shown ? "Hide your entry" : "Show your entry"} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
+                </span>
+              </label>
             </div>
           )}
           {mode !== "login" && <ProfileFields value={profile} onChange={setProfile} withAddress={mode === "signup"} />}
           <p className="error" role="alert">{error}</p>
           <button className="solid big" disabled={busy}>{busy ? "One moment" : now.button}</button>
+          {mode === "login" && (
+            <p className="other">New here? <button type="button" className="link" onClick={() => setMode("signup")}>Create an account</button> or <button type="button" className="link" onClick={() => setMode("guest")}>order as a guest</button></p>
+          )}
         </div>
       </form>
     </div>

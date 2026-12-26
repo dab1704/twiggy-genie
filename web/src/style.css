@@ -109,10 +109,18 @@ a { color: inherit; }
 .join-side p { font-size: var(--t-lead); line-height: 1.4; max-width: 22em; margin-top: 16px; }
 .join-side .slip { background: var(--paper); font-family: "Courier Prime", monospace; font-size: var(--t-body); padding: 16px; border-block: 2px dashed var(--edge); width: fit-content; max-width: 100%; color: var(--ink); overflow-wrap: anywhere; } .slip span { display: block; color: var(--muted); }
 .join-side img { width: min(620px, 96%); max-height: 76vh; object-fit: contain; object-position: bottom right; align-self: flex-end; margin: -120px -6% -130px 0; pointer-events: none; }
-.join-form { padding: 24px clamp(20px, 5vw, 80px) 40px; display: flex; flex-direction: column; min-height: 100dvh; }
+.join-form { padding: 24px clamp(20px, 5vw, 80px) 40px; align-items: stretch; display: flex; flex-direction: column; min-height: 100dvh; }
 .join-top { display: flex; align-items: center; justify-content: space-between; } .tabs { display: flex; gap: 24px; }
 .tabs button { min-height: 44px; font-size: var(--t-body); color: var(--muted); border-bottom: 3px solid transparent; } .tabs button:hover { color: var(--ink); } .tabs [aria-pressed="true"] { color: var(--ink); font-weight: 500; border-color: var(--deep); }
-.join-body { margin: auto 0; padding: 16px 0; display: grid; gap: 28px; justify-items: start; } .join-body > .rules-form { width: 100%; } .join-body > .rules-form + .rules-form { margin-top: -28px; }
+.join-body { margin: auto 0; width: 100%; padding: 16px 0; display: grid; gap: 28px; justify-items: start; } .join-body > .rules-form { width: 100%; }
+.boxes { display: grid; gap: 20px; width: 100%; } .boxes label { display: grid; gap: 6px; font-weight: 500; font-size: var(--t-body); }
+.boxes input { width: 100%; min-height: 60px; padding: 8px 18px; border: 2px solid var(--deep); border-radius: 8px; background: var(--paper); font-size: var(--t-lead); outline: none; transition: box-shadow 160ms ease; }
+.boxes input::placeholder { color: #7d8781; } .boxes input:focus { box-shadow: 0 0 0 4px var(--turmeric); }
+.secret { position: relative; display: block; } .secret input { padding-right: 84px; } .secret button { position: absolute; right: 8px; top: 8px; bottom: 8px; padding: 0 12px; font-weight: 500; border-radius: 6px; } .secret button:hover { background: var(--soft); }
+/* Log in is a slip of paper hanging from the kitchen rail */
+.join-body.login { justify-self: center; align-self: center; width: min(500px, 100%); margin: auto; background: var(--paper); padding: 44px 36px 32px; border-top: 12px solid #c5cdc9; border-bottom: 2px dashed var(--edge); box-shadow: 0 18px 40px rgb(60 42 0 / 0.12); gap: 24px; }
+.join-body.login .solid { width: 100%; } .other { width: 100%; text-align: center; color: var(--muted); } .other .link { color: var(--ink); min-height: 32px; }
+.join-body.signup { gap: 12px; } .signup .boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } .signup .boxes input { min-height: 52px; font-size: 18px; } .signup .rule { padding: 9px 0; font-size: clamp(22px, 1.9vw, 28px); } .signup .solid { margin-top: 8px; }
 
 /* App frame */
 .app { min-height: 100svh; display: flex; flex-direction: column; }
@@ -189,7 +197,7 @@ a { color: inherit; }
   .scene h2, .layers h2, .check h2 { font-size: 13.4vw; } .scene h1 { font-size: 16vw; } .wish .solid { padding: 8px 16px; } .top .row { gap: 16px; } .top .solid { padding: 8px 16px; } 
   .rail { margin-top: 48px; } .slips li { width: 208px; }
   .join { grid-template-columns: minmax(0, 1fr); align-content: start; } .join-side { position: relative; height: auto; padding: 24px 20px; } .join-side h2 { font-size: 13vw; } .join-side p { font-size: 18px; margin-top: 8px; max-width: 15em; } .join-side .slip { padding: 12px; font-size: 16px; max-width: 78%; }
-  .join-side img { position: absolute; right: -28px; bottom: -72px; width: 168px; margin: 0; } .join-side > div { position: relative; z-index: 1; } .join-form { min-height: 0; padding: 12px 20px 32px; } .join-body { margin: 0; } .rule { padding: 12px 0; }
+  .join-side img { position: absolute; right: -28px; bottom: -72px; width: 168px; margin: 0; } .join-side > div { position: relative; z-index: 1; } .join-form { min-height: 0; padding: 12px 20px 32px; } .join-body { margin: 0; } .rule { padding: 12px 0; } .signup .boxes { grid-template-columns: minmax(0, 1fr); } .join-body.login { margin-top: 20px; padding: 28px 20px 24px; }
   .bar { gap: 8px; padding: 0 12px; height: 56px; } .rules { display: none; } .bar .icon { margin-left: auto; } .bar nav a { padding: 0 8px; } .bar nav svg { display: none; }
   .order { grid-template: "stand" clamp(0px, 24svh, 176px) "chat" minmax(0, 1fr) "peek" auto / minmax(0, 1fr); height: calc(100svh - 56px); position: relative; overflow: hidden; }
   .stand { border-bottom-width: 8px; } .chat { padding: 0 16px 4px; }
