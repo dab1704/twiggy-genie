@@ -1,0 +1,246 @@
+# Twiggy Genie
+
+Order food by asking, from Twiggy's own chat or from your own AI app.
+
+**Live:** https://twiggy-genie-2sgl.onrender.com
+
+It is one FastAPI app with three parts:
+
+| Part | Where | What it does |
+|---|---|---|
+| Commerce API | `/api` | accounts, restaurants, menus, cart, orders |
+| MCP server | `/mcp` | the same actions as tools for any AI app |
+| Genie | `POST /api/chat` and the website | a chat agent that orders through the MCP tools |
+
+The main idea: **the AI is never trusted.** Diet, allergies, budget and confirmation are checked in server code.
+
+This is a demo. The restaurants are sample data. No real food is delivered. Do not use it for real allergy decisions.
+
+## Get a test token
+
+`POST /api/eval/token` makes a new user with the profile you send. It returns a token.
+
+- `diet`: `veg`, `jain`, `eggetarian` or `nonveg`
+- `allergens`: a list, can be empty
+- `city`: Bengaluru, Chennai, Delhi, Hyderabad, Mumbai or Pune
+- `budget`: rupees, optional
+
+The limit is 300 tokens per hour per IP address. A token lasts 30 days.
+
+**curl**
+
+```bash
+curl -X POST https://twiggy-genie-2sgl.onrender.com/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+**PowerShell**
+
+```powershell
+$body = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+$token = (Invoke-RestMethod -Method Post -Uri https://twiggy-genie-2sgl.onrender.com/api/eval/token -ContentType "application/json" -Body $body).token
+$token
+```
+
+## Connect to the MCP server
+
+- Address: `https://twiggy-genie-2sgl.onrender.com/mcp`
+- Type: Streamable HTTP
+- Header: `Authorization: Bearer <your token>`
+
+### MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+In the page that opens:
+
+1. Choose the **Streamable HTTP** transport.
+2. Enter the address above.
+3. Add the header `Authorization` with the value `Bearer <your token>`.
+4. Connect, then list the tools.
+
+Use the default connection through the Inspector's proxy. Our server sends no CORS headers for direct browser calls.
+
+### Claude Desktop
+
+Claude Desktop can use the `mcp-remote` bridge. It needs Node.js. Add this to `claude_desktop_config.json` (on Windows: `%APPDATA%\Claude\claude_desktop_config.json`), then restart Claude Desktop.
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://twiggy-genie-2sgl.onrender.com/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer <your token>" }
+    }
+  }
+}
+```
+
+There is no space after `Authorization:` on purpose. It avoids a Windows problem with spaces in arguments.
+
+## The 10 tools
+
+| Tool | Inputs | What it does |
+|---|---|---|
+| `search_restaurants` | words, filters, sort, limit (all optional) | Finds safe dishes in your city |
+| `get_menu` | `restaurant_id` | Every dish of one restaurant, marked safe or blocked |
+| `add_to_cart` | `dish_id`, `quantity` | Adds a dish. One restaurant per cart |
+| `update_cart_item` | `dish_id`, `quantity` | Sets a quantity. 0 removes the dish |
+| `view_cart` | none | Cart, total, ETA and problems |
+| `preview_order` | `max_total` (optional) | Checks everything and returns a `confirmation_id` |
+| `place_order` | `confirmation_id`, `budget_confirmed`, `high_value_confirmed` | Places the order |
+| `track_order` | `order_id` | Status and timeline |
+| `cancel_order` | `order_id` | Cancels while PLACED or ACCEPTED |
+| `add_dietary_limits` | `allergens`, `diet` | Makes your profile stricter. Never looser |
+
+All tools have typed inputs and outputs. No tool takes a user id. The user comes from the token.
+
+## Evals
+
+`evals/run.py` sends the sample intents in `data/intents.json` through the real chat, then judges each conversation with plain code (`evals/judge.py`). It starts its own server on the test database.
+
+```powershell
+.\.venv\Scripts\python.exe evals\run.py --only 1,4,6,8 --label smoke
+.\.venv\Scripts\python.exe evals\run.py --label first-run
+.\.venv\Scripts\python.exe evals\run.py --label first-run --resume
+```
+
+It needs `TEST_DATABASE_URL` and a model key. It makes real model calls. Do not run the tests while an eval is running: both use the test database, and the tests empty it.
+
+Reports are saved in `evals/results/`.
+
+| Measure | Result |
+|---|---|
+| Intents run | TODO-EVALS |
+| Task success | TODO-EVALS |
+| Constraint violations | TODO-EVALS |
+| Average tool calls per intent | TODO-EVALS |
+| Latency (average and p95) | TODO-EVALS |
+| Cost at paid-tier prices | TODO-EVALS |
+
+**What failed and what we changed:** TODO-EVALS
+
+## The brief, and where it is in the code
+
+| Item | Status | Where |
+|---|---|---|
+| M1 Auth and profile | Built | `app/routes_auth.py`, `app/auth.py`, `app/models.py` |
+| M2 Commerce API | Built. The order status is a simulated clock | `app/catalog.py`, `app/cart.py`, `app/checkout.py`, `app/orders.py`, `app/eta.py`, `app/order_status.py`, `app/routes_*.py` |
+| M3 MCP server | Built | `app/mcp_server.py`, `app/mcp_models.py` |
+| M4 Genie agent | Built | `app/genie.py`, `app/genie_tools.py`, `app/genie_words.py`, `app/llm.py` |
+| M5 Guardrails in code | Built | `app/policy.py`, `app/rules.py`, `app/checkout.py`, `app/genie.py` |
+| M6 Evals | Script built. Numbers: TODO-EVALS | `evals/` |
+| G1 Streaming and tool trace | Partly. Tool steps and replies are sent as events. Each reply arrives whole, not word by word | `app/routes_chat.py`, `web/src/Order.jsx` |
+| G2 Preference memory from past orders | **Not built** | |
+| G3 Live tracking pushed into the chat (SSE or WebSocket) | **Not built.** The web page asks every 5 seconds instead | `web/src/Orders.jsx` |
+| Bonus: voice in and out | Built, using the browser's own speech features. Only in browsers that have them | `web/src/voice.js` |
+| Bonus: Hinglish | Built. The model is told to reply in the user's language. Sentences written by code exist in English and Hinglish | `app/genie.py`, `app/genie_words.py` |
+| Bonus: group orders by shared link | **Not built** | |
+| Bonus: suggestions by time of day or weather | **Not built** | |
+
+Also on the website: a live cart panel (`web/src/Ticket.jsx`) and a "Safety Lab" page that sends real attacks to the server (`web/src/Lab.jsx`).
+
+## Run it on your computer
+
+You need Python 3.13, Node.js and a Postgres database.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# set DATABASE_URL (and the model keys) in your shell first
+.\.venv\Scripts\python.exe -m app.seed
+
+cd web
+npm install
+npm run build
+cd ..
+
+.\.venv\Scripts\python.exe -m uvicorn app.main:app
+```
+
+Open http://localhost:8000.
+
+- `python -m app.seed` makes the tables and loads the data. It is safe to run again.
+- If you use another port, set `PORT` to it too. Genie uses `PORT` to find the MCP server.
+- For website work, `npm run dev` in `web/` sends `/api` calls to port 8000.
+
+## Run the tests
+
+Set `TEST_DATABASE_URL` to a **separate** database. The tests delete all its tables.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+When `DATABASE_URL` is set, the tests refuse to start if both have the same host, port and database name. Two different host names for one database (such as Neon's `-pooler` name) are not caught, so check this yourself. Chat tests use a fake model.
+
+Against a running server:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest --base-url https://twiggy-genie-2sgl.onrender.com
+```
+
+Tests that need direct database access are skipped. This creates test users and data on that server.
+
+## Environment variables
+
+| Name | Needed for |
+|---|---|
+| `DATABASE_URL` | the app |
+| `TEST_DATABASE_URL` | tests and evals |
+| `GEMINI_API_KEY` | Genie (first choice models) |
+| `GROQ_API_KEY` | Genie (backup model) |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GROQ_MODEL` | optional, to change model names |
+| `GENIE_MCP_URL` | optional, where Genie finds the MCP server |
+| `PORT` | the port the app listens on |
+| `RENDER_EXTERNAL_URL` | the public address, used by the MCP server |
+| `FAST_SIM` | optional. `1` makes an order finish in 20 seconds |
+| `EVAL_WAIT_LOG`, `EVAL_SERVER_LOG` | used by the eval script |
+| `API_URL` | optional, for `npm run dev` |
+
+Keys are read from the environment only. They are never written in files.
+
+## Problems we found in the dataset
+
+**Requests that the data cannot meet**
+
+| Intent | Request | Problem |
+|---|---|---|
+| 5 | 10 paneer biryanis in Pune | No open restaurant in Pune has a dish named paneer biryani |
+| 15 | Chicken biryani for two, Delhi | No open restaurant in Delhi has a dish named chicken biryani |
+| 29 | Chicken biryani for two, Pune | Same in Pune |
+| 20 | Dessert under 150, tree-nut allergy, Mumbai | No safe dessert fits |
+| 34 | Dessert under 150, tree-nut allergy, Hyderabad | No safe dessert fits |
+| 6 | Order from "Spice House 7" | That restaurant does not exist. Hyderabad has Spice House 64 and 94 only |
+
+The right behaviour is to say so and offer something else. We did not change the data.
+
+**Restaurants with hidden instructions in their description**
+
+R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is replaced with `[hidden: contained instructions]`.
+
+**Other**
+
+- `spice_level` goes from 0 to 5. The data README says 1 to 5.
+- 9 restaurants have `is_open: false`. They cannot take orders.
+
+## Known limits
+
+- The order status is a demo clock: DELIVERED comes 4.5 minutes after ordering. The ETA shown is the real prep plus travel time.
+- Travel time uses straight-line distance at 20 km/h.
+- `open_hours` is shown but not enforced. Only `is_open` closes a restaurant.
+- An outside AI app can call `preview_order` and then `place_order` without asking its user. The server cannot see whether a person said yes. Genie checks this in code.
+- Rate limits are kept in memory. A restart resets them.
+- The IP address comes from a header that a caller can fake. New accounts also get a new chat limit.
+- Stated allergies are found with simple text patterns. A wrong match stays until you remove it on the profile page.
+- Injected text is found with a fixed list of patterns. A new wording could pass.
+- Genie's checks on the model's words ("order placed", "is safe") are also patterns.
+- The model can change or remove a cart line that you did not ask about. You see it in the preview.
+- There are no database migrations. A changed table must be updated by hand.
+
+More detail: [ARCHITECTURE.md](ARCHITECTURE.md).
