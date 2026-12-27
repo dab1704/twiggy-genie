@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ArrowUp, ArrowUpRight, Check, Mic, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bike, Check, Mic, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { api, sendChat } from "./api.js";
 import { canListen, canSpeak, listen, speak } from "./voice.js";
 import Genie from "./Genie.jsx";
@@ -8,6 +8,7 @@ import Ticket from "./Ticket.jsx";
 import Orders from "./Orders.jsx";
 import { Decode, Focus } from "./Words.jsx";
 
+const NEWS = { ACCEPTED: "accepted your order", PREPARING: "is cooking your order", OUT_FOR_DELIVERY: "sent your order, it is on the way", DELIVERED: "delivered your order. Enjoy!" };
 const IDEAS = ["Something spicy under ₹300", "Biryani for two", "Kuch meetha chahiye, 150 ke andar"];
 let nextId = 1;
 
@@ -85,10 +86,19 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
     const before = preview; // kept if Genie only asks a second question, such as "over budget?"
     let after = "idle", said = "", previewed = false, next = "warm";
 
+    // Words arrive one by one and grow one reply. The whole reply follows, and settles it.
+    const settle = (text) => setLog((old) => {
+      const at = old.findLastIndex((x) => x.typing);
+      return at < 0 ? [...old, { id: nextId++, who: "assistant", text, fresh: true, ask: previewed }] : old.map((x, i) => (i === at ? { ...x, text, typing: false } : x));
+    });
     const onEvent = (name, data) => {
-      if (name === "text") { said += data.text + " "; add({ who: "assistant", text: data.text, fresh: true, ask: previewed }); }
+      if (name === "text_delta") setLog((old) => {
+        const at = old.findLastIndex((x) => x.typing);
+        return at < 0 ? [...old, { id: nextId++, who: "assistant", text: data.text, length: data.length, typed: true, typing: true }] : old.map((x, i) => (i === at ? { ...x, text: x.text + data.text } : x));
+      });
+      if (name === "text") { said += data.text + " "; settle(data.text); }
       if (name === "error") { add({ who: "assistant", text: data.message, bad: true }); }
-      if (name === "question") { said += data.question; setQuestion(data); add({ who: "assistant", text: data.question, fresh: true }); }
+      if (name === "question") { said += data.question; setQuestion(data); settle(data.question); }
       if (name === "tool_start") add({ who: "tool", tool: data.tool, text: data.label, going: true });
       if (name === "tool_end") setLog((old) => {
         const at = old.findLastIndex((x) => x.who === "tool" && x.tool === data.tool && x.going);
@@ -109,6 +119,9 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
     refreshCart(); reloadMe(); // an allergy told in chat may have been saved to the profile
     if (matchMedia("(min-width: 900px)").matches) box.current?.focus();
   };
+
+  // The server pushed a new status: it appears in the chat by itself.
+  const news = (order) => { if (NEWS[order.status]) setLog((old) => [...(old || []), { id: nextId++, who: "news", text: `${order.restaurant.name} ${NEWS[order.status]} (#${order.id})` }]); };
 
   const mic = () => {
     if (hearing) { hearing(); return; }
@@ -170,6 +183,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
             <div key={turn[0].id} className="turn">
               {turn.map((m, i) => m.who === "tool"
                 ? <p key={m.id} className={`did ${busy && t === turns.length - 1 && i === turn.length - 1 ? "now" : ""} ${m.ok === false ? "no" : ""} ${m.going ? "going" : ""}`}>{m.ok === false ? <X size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}<Decode text={m.text} /></p>
+                : m.who === "news" ? <p key={m.id} className="did news"><Bike size={20} aria-hidden="true" /><Decode text={m.text} /></p>
                 : m.who === "user" ? <p key={m.id} className="mine">{m.text}</p>
                 : <Said key={m.id} {...m} />)}
               {t === turns.length - 1 && busy && turn.at(-1).who === "user" && <p className="did now going"><Decode text="Reading your message" /></p>}
@@ -194,7 +208,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
         <div className="paper" ref={paper}>
           <Ticket cart={cart} placed={placed} waiting={Boolean(preview)} question={askYes} busy={busy} onChange={change}
             onYes={() => send("yes")} onEdit={() => { setOpen(false); box.current?.focus(); }} onPreview={() => send("Show me the order preview")} />
-          <Orders refresh={newOrders} onCount={setOrdersCount} />
+          <Orders refresh={newOrders} onCount={setOrdersCount} onMove={news} />
         </div>
       </aside>
     </main>
@@ -209,7 +223,7 @@ function Option({ text }) {
 }
 
 // One reply. The shorter it is, the bigger it speaks.
-function Said({ text, fresh, bad, ask }) {
+function Said({ text, fresh, bad, ask, typed, length }) {
   text = text.replace(/\bRs\.? ?(?=\d)/g, "₹").replace(/\s*\(yes \/ no\)\s*$/i, ""); // the buttons already say yes and no
   let small = [], big = text;
   if (ask) {
@@ -217,9 +231,10 @@ function Said({ text, fresh, bad, ask }) {
     const lines = text.split("\n").filter((l, i) => i > 0 && !l.startsWith("- ") && !l.startsWith("Total"));
     big = (lines.pop() || text).replace(/\s*\([^)]*\)\s*$/, ""); small = lines;
   }
-  const size = bad ? "m" : big.length <= 40 ? "xl" : big.length <= 170 ? "l" : "m";
+  const full = typed ? length : big.length; // while words still arrive, the size already fits the whole reply
+  const size = bad ? "m" : full <= 40 ? "xl" : full <= 170 ? "l" : "m";
   return (
-    <div className={`said ${fresh ? "fresh" : ""} ${bad ? "bad" : ""}`}>
+    <div className={`said ${fresh ? "fresh" : ""} ${typed ? "typed" : ""} ${bad ? "bad" : ""}`}>
       {fresh && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
       {small.map((l) => <p key={l} className="m"><Focus text={l} /></p>)}
       <p className={size}><Focus text={big} /></p>

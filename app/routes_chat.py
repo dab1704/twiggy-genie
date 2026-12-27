@@ -1,16 +1,15 @@
 """Chat endpoints. POST streams what Genie does as server-sent events (SSE).
 
-Events: text, tool_start, tool_end, question, cart, preview, order, error, done.
+Events: text_delta (one word), text (the whole reply), tool_start, tool_end, question, cart, preview, order, error, done.
 """
 import asyncio
-import json
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app import genie, genie_store
+from app import genie, genie_store, live
 from app.auth import user_from_token
 from app.errors import AppError
 from app.rate_limit import RateLimiter
@@ -62,14 +61,7 @@ async def chat(body: ChatBody, who: tuple[int, str] = Depends(chat_user)):
     _running.add(task)
     task.add_done_callback(_running.discard)
 
-    async def stream():
-        while True:
-            event, data = await queue.get()
-            yield f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-            if event == "done":
-                return
-
-    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+    return StreamingResponse(live.reply_events(queue), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/chat")

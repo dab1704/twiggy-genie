@@ -2,14 +2,16 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import checkout
+from app import checkout, live
 from app import orders as order_logic
 from app.auth import current_user
 from app.db import get_session
 from app.models import User
+from app.routes_chat import chat_user
 
 router = APIRouter(prefix="/api")
 
@@ -17,6 +19,13 @@ router = APIRouter(prefix="/api")
 @router.get("/orders")
 def get_orders(user: User = Depends(current_user), session: Session = Depends(get_session)):
     return order_logic.list_orders(session, user)
+
+
+@router.get("/orders/live")
+async def live_orders(who: tuple[int, str] = Depends(chat_user)):
+    """Live tracking: the server pushes each status change (SSE), so the page never has to ask."""
+    live.check_free_line(who[0])
+    return StreamingResponse(live.order_events(who[0]), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/orders/{order_id}")

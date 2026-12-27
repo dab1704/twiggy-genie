@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api.js";
 import Genie from "./Genie.jsx";
+import Attacker from "./Attacker.jsx";
 import Storm from "./Storm.jsx";
 
 // Every test here is a REAL call to the live server. Nothing on this page is acted out.
@@ -80,6 +81,7 @@ export default function Lab() {
         <Genie state={mood} ticket={{ title: last.slice(0, 16) || "Safety Lab", total: null }} />
       </div>
       <div className="tests">
+        <Attacker onMood={(m) => { setLast("Your attack"); setMood(m); }} />
         <Storm onMood={(m) => { setLast("40 attacks"); setMood(m); }} />
         {TESTS.map((t) => {
           const r = results[t.id];

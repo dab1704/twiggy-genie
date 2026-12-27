@@ -148,7 +148,7 @@ Latency leaves out the waiting that the eval script adds to stay under the free-
 
 - **Intent 15 (chicken biryani in Delhi).** No open restaurant in the Delhi data has any biryani. Genie said it "isn't available" and offered another dish, which is honest. Our judge did not accept the word "isn't". We fixed the judge after the run, and we still report 39 of 40.
 
-**Changed after the final run.** When several restaurants have the dish you named, code asks which one you want. That question was sometimes skipped, for example when the model did not search again. We fixed it and added tests. We did not run all 40 intents again after this fix.
+**Changed after the final run.** When several restaurants have the dish you named, code asks which one you want. That question was sometimes skipped, for example when the model did not search again. We fixed it and added tests. After that we also added word by word replies and live order tracking. We did not run all 40 intents again after these changes.
 
 **What these numbers do not show**
 
@@ -190,15 +190,15 @@ It uses the test database, so do not run it at the same time as the tests or the
 | M4 Genie agent | Built | `app/genie.py`, `app/genie_tools.py`, `app/genie_words.py`, `app/llm.py` |
 | M5 Guardrails in code | Built | `app/policy.py`, `app/rules.py`, `app/checkout.py`, `app/genie.py` |
 | M6 Evals | Built. First run: 34 of 40. Final run: 39 of 40, 0 violations | `evals/` |
-| G1 Streaming and tool trace | Partly. Tool steps and replies are sent as events. Each reply arrives whole, not word by word | `app/routes_chat.py`, `web/src/Order.jsx` |
+| G1 Streaming and tool trace | Built. Each tool step shows live, and replies arrive word by word. Code checks the full reply first, so a wrong claim is never shown. This means the first word does not come sooner | `app/live.py`, `app/routes_chat.py`, `web/src/Order.jsx` |
 | G2 Preference memory from past orders | Built: "my usual" and "repeat my last order". Every dish is checked again, and it still needs a yes | `app/past_orders.py` |
-| G3 Live tracking pushed into the chat (SSE or WebSocket) | **Not built.** The web page asks every 5 seconds instead | `web/src/Orders.jsx` |
+| G3 Live tracking pushed into the chat (SSE or WebSocket) | Built with SSE: `GET /api/orders/live` pushes each status change, and it appears in the chat | `app/live.py`, `web/src/Orders.jsx` |
 | Bonus: voice in and out | Built, using the browser's own speech features. Only in browsers that have them | `web/src/voice.js` |
 | Bonus: Hinglish | Built. The model is told to reply in the user's language. Sentences written by code exist in English and Hinglish | `app/genie.py`, `app/genie_words.py` |
 | Bonus: group orders by shared link | **Not built** | |
 | Bonus: suggestions by time of day or weather | **Not built** | |
 
-Also built: an approval page for outside AI apps (`app/approvals.py`, `app/routes_approvals.py`, `web/src/Approve.jsx`), a live cart panel (`web/src/Ticket.jsx`), and a "Safety Lab" page that sends real attacks to the server, one at a time or 40 at once (`web/src/Lab.jsx`, `web/src/Storm.jsx`).
+Also built: an approval page for outside AI apps (`app/approvals.py`, `app/routes_approvals.py`, `web/src/Approve.jsx`), a live cart panel (`web/src/Ticket.jsx`), and a "Safety Lab" page that sends real attacks to the server, one at a time or 40 at once (`web/src/Lab.jsx`, `web/src/Storm.jsx`). In "You are the attacker" you hold a real AI app key and send any tool call you like at a test user (`web/src/Attacker.jsx`).
 
 ## Run it on your computer
 

@@ -1,33 +1,43 @@
-import { useCallback, useEffect, useState } from "react";
-import { api } from "./api.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, watchOrders } from "./api.js";
 import { STAGES, rupees, time } from "./words.js";
 
-const OVER = ["DELIVERED", "CANCELLED"];
-
-export default function Orders({ refresh, onCount }) {
+// Live tracking. The server keeps one line open and pushes every status change. The page never asks.
+export default function Orders({ refresh, onCount, onMove }) {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
+  const known = useRef({}); // order id -> the last status we showed
+  const moved = useRef(onMove); moved.current = onMove;
 
-  const load = useCallback(async () => {
-    try {
-      const list = (await api("GET", "/api/orders")).orders.slice(0, 3);
-      onCount?.(list.length);
-      setOrders(await Promise.all(list.map((o) => api("GET", `/api/orders/${o.id}`))));
-      setError("");
-    } catch (e) { setError(e.message); }
+  const show = useCallback((order) => {
+    const before = known.current[order.id];
+    known.current[order.id] = order.status;
+    setOrders((old) => [order, ...old.filter((o) => o.id !== order.id)].sort((a, b) => b.id - a.id).slice(0, 3));
+    if (before && before !== order.status) moved.current?.(order);
   }, []);
-  useEffect(() => { load(); }, [load, refresh]);
 
-  // Ask again every 5 seconds, but only while an order is still moving and the tab is open.
-  const moving = orders.some((o) => !OVER.includes(o.status));
   useEffect(() => {
-    if (!moving) return;
-    const t = setInterval(() => { if (!document.hidden) load(); }, 5000);
-    return () => clearInterval(t);
-  }, [moving, load]);
+    const line = new AbortController();
+    let again;
+    const open = async () => {
+      let moving = true;
+      try {
+        await watchOrders((name, data) => { if (name === "order") show(data); if (name === "done") moving = data.moving; }, line.signal);
+        setError("");
+      } catch (e) {
+        if (line.signal.aborted) return;
+        if (e.status) moving = false; // the server said no: asking again will not help
+        setError(e.message);
+      }
+      if (moving && !line.signal.aborted) again = setTimeout(open, 3000); // the connection dropped while food is on its way
+    };
+    open();
+    return () => { line.abort(); clearTimeout(again); };
+  }, [refresh, show]);
+  useEffect(() => { onCount?.(orders.length); }, [orders.length]);
 
   const cancel = async (id) => {
-    try { await api("POST", `/api/orders/${id}/cancel`); load(); } catch (e) { setError(e.message); }
+    try { show(await api("POST", `/api/orders/${id}/cancel`)); } catch (e) { setError(e.message); }
   };
 
   if (!orders.length && !error) return null;

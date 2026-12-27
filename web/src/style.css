@@ -238,6 +238,13 @@ a { color: inherit; }
 .score { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px clamp(24px, 4vw, 56px); } .score p { display: grid; } .score b { font: 400 clamp(52px, 6vw, 92px)/0.95 "Rozha One", serif; font-variant-numeric: tabular-nums; } .score .held b { color: var(--turmeric); } .score .bad b { color: var(--chilli); } .score span { color: var(--muted); }
 .hits { font-family: "Courier Prime", monospace; display: grid; gap: 6px; height: 158px; overflow: hidden; align-content: start; mask: linear-gradient(#000 50%, #0000); } .hits { grid-template-columns: minmax(0, 1fr); } .storm { grid-template-columns: minmax(0, 1fr); } .storm .main { white-space: nowrap; flex: none; } .hits li { display: flex; justify-content: space-between; gap: 16px; } .hits li > span:nth-child(2) { flex: none; } .hits li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hits .blocked > span:nth-child(2) { color: var(--turmeric); } .hits .through { color: var(--chilli); }
 .storm p[role="status"]:empty { display: none; }
+/* You are the attacker */
+.attacker { grid-template-columns: minmax(0, 1fr); } .attacker .main { white-space: nowrap; flex: none; } .hints { display: flex; flex-wrap: wrap; gap: 4px 20px; } .hints .link { text-align: start; }
+.attacker .boxes { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; gap: 16px; } .attacker .boxes .main { justify-self: start; }
+.attacker .boxes select { min-height: 60px; padding: 8px 14px; border: 2px solid var(--edge); border-radius: 8px; background: none; color: inherit; font-size: var(--t-body); width: 100%; outline: none; } .attacker .boxes select option { color: #14100c; background: #fff; }
+.attacker .proof pre { max-height: 230px; overflow: auto; } .attacker .why { margin: 14px 0 8px; font-weight: 500; } .attacker .hits { height: auto; mask: none; }
+/* Words that arrive one by one, and news about an order */
+.typed .w { animation: focus 420ms var(--ease) backwards; } .did.news { font-size: 21px; font-weight: 700; }
 /* Approving an order from an outside AI app, and the keys for such apps */
 .approve { grid-template-columns: minmax(0, 1fr) minmax(0, 430px); gap: 56px; } .approve .lab-side { position: static; } .approve .ticket li { grid-template-columns: minmax(0, 1fr) 56px; } .approve .pair span:last-child { text-align: right; } .approve .lab-side .genie { height: 340px; } .approve > div > .line { margin-top: 20px; }
 .tick { display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: Mukta, sans-serif; cursor: pointer; } .tick input { width: 22px; height: 22px; accent-color: var(--coal); }

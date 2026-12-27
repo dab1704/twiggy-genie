@@ -16,7 +16,7 @@ from app.config import get_database_url, get_test_database_url
 from app.db import Base, get_session, make_engine
 from app.main import app
 from app.seed import seed
-from app import genie_store, mcp_server, routes_auth
+from app import genie_store, live, mcp_server, routes_auth
 from app import models  # noqa: F401  (registers every table before create_all)
 
 
@@ -93,3 +93,8 @@ def fresh_eval_token_limit():
     routes_auth.eval_limiter.calls.clear()
     routes_auth.login_limiter.calls.clear()  # every test logs in from the same address
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_pause_between_words(monkeypatch):
+    monkeypatch.setattr(live, "WORD_SECONDS", 0)

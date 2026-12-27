@@ -98,7 +98,8 @@ def send(http: httpx.Client, headers: dict, message: str) -> list:
     events = []
     for block in response.text.strip().split("\n\n"):
         name, data = block.split("\n", 1)
-        events.append([name.removeprefix("event: "), json.loads(data.removeprefix("data: "))])
+        if name != "event: text_delta":  # single words: the whole reply follows as "text"
+            events.append([name.removeprefix("event: "), json.loads(data.removeprefix("data: "))])
     return events
 
 

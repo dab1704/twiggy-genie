@@ -57,7 +57,7 @@ The user types "a light jain lunch" on the website.
     5. checks open state, city, diet and allergens again;
     6. checks the two extra confirmations;
     7. saves the order, marks the id used and empties the cart.
-13. The page shows the order. It asks for the status every 5 seconds while the order is moving.
+13. The page shows the order. It opens one line to the server (`/api/orders/live`, SSE). The server pushes each status change until the order is delivered or cancelled.
 
 Every step is sent to the browser as an event: `text`, `tool_start`, `tool_end`, `question`, `cart`, `preview`, `order`, `error`, `done`.
 
@@ -188,6 +188,5 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 
 1. Write many more test sentences. The final run passed 39 of 40, but the 40 intents use only 13 different sentences.
 2. Offer AI app keys through a normal OAuth login, so nobody has to copy a key.
-3. Push order status to the chat over SSE.
-4. Stream replies word by word from the model.
-6. Move rate limits to the database and add migrations.
+3. Send words straight from the model as it writes them, with our checks running on each part. Today the checks need the full reply first.
+4. Move rate limits to the database and add migrations.
