@@ -7,10 +7,11 @@ import Order from "./Order.jsx";
 import Lab from "./Lab.jsx";
 import Profile from "./Profile.jsx";
 import Approve from "./Approve.jsx";
+import FriendPage from "./Group.jsx";
 
 const PAGES = { order: Order, lab: Lab, profile: Profile };
-// #approve/ID is the link an outside AI app gives to its user.
-const pageFromUrl = () => { const name = location.hash.slice(1); return PAGES[name] || name.startsWith("approve/") ? name : "order"; };
+// #approve/ID is the link an outside AI app gives to its user. #group/CODE is the link a host gives to friends.
+const pageFromUrl = () => { const name = location.hash.slice(1); return PAGES[name] || name.startsWith("approve/") || name.startsWith("group/") ? name : "order"; };
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(hasToken());
@@ -32,6 +33,7 @@ export default function App() {
   }, []);
   useEffect(() => { if (signedIn) loadMe(); }, [signedIn, loadMe]);
 
+  if (page.startsWith("group/")) return <FriendPage key={page} code={page.slice(6)} />; // no login needed
   if (!signedIn) return <Start onReady={(words) => { setFirstWords(words || ""); if (!page.startsWith("approve/")) location.hash = "order"; scrollTo(0, 0); setSignedIn(true); }} />;
   if (!me) return (
     <main className="wait"><p role="status">{problem || "Opening the kitchen"}</p>{problem && <button className="line" onClick={loadMe}>Try again</button>}</main>

@@ -105,6 +105,12 @@ Website logins and test tokens skip this step, so the test token above orders di
 
 All tools have typed inputs and outputs. No tool takes a user id. The user comes from the token.
 
+## Ideas and group orders (website only)
+
+**Ideas.** The empty chat screen shows three things to tap (`GET /api/ideas`, login needed). They depend on the time in India and on the weather in your city: hot food for rain or cold (20°C or less), light food from 33°C. An idea is shown only if the normal search finds that food for you, open now. The weather comes from [Open-Meteo](https://open-meteo.com). The server sends it the city's centre only, waits at most 2 seconds and keeps the answer for 30 minutes. If it fails, only the time is used.
+
+**Order with friends.** Press **Order with friends**, pick a restaurant and share the link. A friend opens it without logging in, types a name, diet and allergies, and suggests dishes. Only dishes that pass the food check for both the friend and you are offered. You press **Add** or **Remove**. Add uses the normal cart, then the normal preview and your yes. The link lasts 2 hours, you can close it, and it takes 20 suggestions. It cannot read or change your cart or place an order. There is no MCP tool for this.
+
 ## Evals
 
 `evals/run.py` sends the sample intents in `data/intents.json` through the real chat, then judges each conversation with plain code (`evals/judge.py`). It starts its own server on the test database.
@@ -195,8 +201,8 @@ It uses the test database, so do not run it at the same time as the tests or the
 | G3 Live tracking pushed into the chat (SSE or WebSocket) | Built with SSE: `GET /api/orders/live` pushes each status change, and it appears in the chat | `app/live.py`, `web/src/Orders.jsx` |
 | Bonus: voice in and out | Built, using the browser's own speech features. Only in browsers that have them | `web/src/voice.js` |
 | Bonus: Hinglish | Built. The model is told to reply in the user's language. Sentences written by code exist in English and Hinglish | `app/genie.py`, `app/genie_words.py` |
-| Bonus: group orders by shared link | **Not built** | |
-| Bonus: suggestions by time of day or weather | **Not built** | |
+| Bonus: group orders by shared link | Built. Friends only suggest; the host adds and orders | `app/group.py`, `web/src/Group.jsx` |
+| Bonus: suggestions by time of day or weather | Built: three ideas on the empty chat screen | `app/ideas.py` |
 
 Also built: an approval page for outside AI apps (`app/approvals.py`, `app/routes_approvals.py`, `web/src/Approve.jsx`), a live cart panel (`web/src/Ticket.jsx`), and a "Safety Lab" page that sends real attacks to the server, one at a time or 40 at once (`web/src/Lab.jsx`, `web/src/Storm.jsx`). In "You are the attacker" you hold a real AI app key and send any tool call you like at a test user (`web/src/Attacker.jsx`).
 
@@ -299,6 +305,12 @@ R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is re
 - Injected text is found with a fixed list of patterns. A new wording could pass.
 - Genie's checks on the model's words ("order placed", "is safe") are also patterns.
 - The model can change or remove a cart line that you did not ask about. You see it in the preview.
+- A friend never sees your rules, but a dish that is missing from their list can hint at them, for example if no meat dish is offered to someone who eats everything.
+- Anyone who has a group link can use it and type any name. Close the link if it spreads.
+- A friend's allergies are used to filter their list and are not saved, so you do not see them. Do not add a dish for everyone to share on the strength of one person's check.
+- The group link is shown only in the browser that made it. The server keeps only its hash. In another browser, close it and make a new one.
+- A suggestion is one portion. Change the quantity on the ticket.
+- Weather is asked once per city in 30 minutes, also after a failed call, so ideas can ignore the weather for that long.
 - There are no database migrations. A new table is made when the app starts. A changed table must be updated by hand.
 
 More detail: [ARCHITECTURE.md](ARCHITECTURE.md).

@@ -13,6 +13,8 @@ from starlette.routing import Route
 from app import genie_store
 from app.db import get_session
 from app.errors import AppError, add_error_handlers
+from app.group import router as group_router
+from app.ideas import router as ideas_router
 from app.mcp_server import mcp, mcp_app
 from app.routes_approvals import router as approvals_router
 from app.routes_auth import router as auth_router
@@ -43,6 +45,8 @@ app.include_router(cart_router)
 app.include_router(orders_router)
 app.include_router(chat_router)
 app.include_router(approvals_router)
+app.include_router(ideas_router)
+app.include_router(group_router)
 
 
 @app.get("/health")

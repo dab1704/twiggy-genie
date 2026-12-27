@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ArrowUp, ArrowUpRight, Bike, Check, Mic, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Bike, Check, Mic, RotateCcw, Volume2, VolumeX, Users, X } from "lucide-react";
 import { api, sendChat } from "./api.js";
 import { canListen, canSpeak, listen, speak } from "./voice.js";
 import Genie from "./Genie.jsx";
 import Ticket from "./Ticket.jsx";
 import Orders from "./Orders.jsx";
+import { HostGroup } from "./Group.jsx";
 import { Decode, Focus } from "./Words.jsx";
 
 const NEWS = { ACCEPTED: "accepted your order", PREPARING: "is cooking your order", OUT_FOR_DELIVERY: "sent your order", DELIVERED: "delivered your order. Enjoy!" };
@@ -14,6 +15,7 @@ let nextId = 1;
 
 export default function Order({ reloadMe, firstWords, onFirstWords }) {
   const [log, setLog] = useState(null); // null while loading
+  const [ideas, setIdeas] = useState([]); // for the empty screen: they fit the time, the weather and your rules
   const [tone, setTone] = useState("warm"); // the colour of the whole stage
   const [inside, setInside] = useState(true); // the camera starts close up on the genie, then pulls back
   const [ordersCount, setOrdersCount] = useState(0);
@@ -28,6 +30,8 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
   const [note, setNote] = useState("");
   const [open, setOpen] = useState(false); // the ticket on a phone
   const [newOrders, setNewOrders] = useState(0);
+  const [friends, setFriends] = useState(false); // "Order with friends" was pressed
+  const [hasGroup, setHasGroup] = useState(false); // a shared link exists
   const [placed, setPlaced] = useState(null); // the last order, for the stamped ticket
   const end = useRef(null), box = useRef(null), calm = useRef(0), paper = useRef(null), genie = useRef(null), flight = useRef(null), go = useRef(null), form = useRef(null), stage = useRef(null);
   const view = useRef({ x: 0, y: -0.9, zoom: 5.5, turn: -1.4, hop: 0 });
@@ -70,6 +74,10 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
   // The whole page takes the colour of the moment.
   useEffect(() => { document.documentElement.dataset.tone = tone; }, [tone]);
   useEffect(() => () => { delete document.documentElement.dataset.tone; }, []);
+
+  // Fetched each time the screen is empty again, because your rules may have changed. If it fails: the old ideas.
+  const empty = log?.length === 0;
+  useEffect(() => { if (empty) api("GET", "/api/ideas").then((d) => setIdeas(d.ideas)).catch(() => setIdeas(IDEAS)); }, [empty]);
 
   // Words typed on the start page are sent as the first message.
   useEffect(() => { if (log && firstWords) { onFirstWords(); send(firstWords); } }, [log, firstWords]);
@@ -140,6 +148,9 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
     } catch (e) { setNote(e.message); }
   };
 
+  // A friend's dish went in through the normal cart. As after any change, the old preview is gone.
+  const friendAdded = (next) => { setCart(next); setPreview(null); setQuestion(null); setMood("idle"); setTone("warm"); setNote(""); };
+
   const reset = async () => {
     try { await api("DELETE", "/api/chat"); setLog([]); setPreview(null); setQuestion(null); setPlaced(null); setMood("idle"); setTone("warm"); setNote(""); }
     catch (e) { setNote(e.message); }
@@ -147,8 +158,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
 
   const count = cart?.items.reduce((n, i) => n + i.quantity, 0) || 0;
   const askYes = question && preview ? question.question.replace(/\bRs\.? ?(?=\d)/g, "₹") : null; // over budget or a large order
-  const hasPaper = count > 0 || Boolean(placed) || ordersCount > 0;
-  const empty = log?.length === 0;
+  const hasPaper = count > 0 || Boolean(placed) || ordersCount > 0 || friends || hasGroup;
   const pose = { asking: "idle", confirmed: "cheer" }[mood] || (!busy && draft && mood === "idle" ? "listening" : mood);
 
   // Where the genie stands: big when the stage is empty, looking over the ticket when there is one.
@@ -176,7 +186,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
           {empty && (
             <div className="hello">
               <h1><Focus text="What are you hungry for?" /></h1>
-              <div className="ideas">{(ordersCount > 0 ? ["My usual", ...IDEAS] : IDEAS).map((i) => <button key={i} onClick={() => send(i)}>{i}<ArrowUpRight size={20} aria-hidden="true" /></button>)}</div>
+              <div className="ideas">{(ordersCount > 0 ? ["My usual", ...ideas] : ideas).map((i) => <button key={i} onClick={() => send(i)}>{i}<ArrowUpRight size={20} aria-hidden="true" /></button>)}</div>
             </div>
           )}
           {turns.map((turn, t) => (
@@ -198,6 +208,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
           <button ref={go} className="go" aria-label="Send" disabled={busy || !draft.trim()}><ArrowUp size={26} strokeWidth={2} /></button>
         </form>
         <div className="tools">
+          <button className="link" onClick={() => { setFriends(true); setOpen(true); }}><Users size={16} />Order with friends</button>
           {canSpeak && <button className="link" aria-pressed={aloud} onClick={() => { if (aloud) speechSynthesis.cancel(); setAloud(!aloud); }}>{aloud ? <Volume2 size={16} /> : <VolumeX size={16} />}{aloud ? "Reading aloud" : "Read aloud"}</button>}
           {log?.length > 0 && <button className="link" onClick={reset} disabled={busy}><RotateCcw size={16} />Clear chat</button>}
         </div>
@@ -208,6 +219,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
         <div className="paper" ref={paper}>
           <Ticket cart={cart} placed={placed} waiting={Boolean(preview)} question={askYes} busy={busy} onChange={change}
             onYes={() => send("yes")} onEdit={() => { setOpen(false); box.current?.focus(); }} onPreview={() => send("Show me the order preview")} />
+          <HostGroup show={friends} cart={cart} busy={busy} onGroup={setHasGroup} onAdded={friendAdded} />
           <Orders refresh={newOrders} onCount={setOrdersCount} onMove={news} />
         </div>
       </aside>

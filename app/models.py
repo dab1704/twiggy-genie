@@ -167,6 +167,33 @@ class Approval(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+# ---------- Order with friends ----------
+
+class GroupLink(Base):
+    """A link the host shares. Friends can only suggest dishes from one restaurant through it."""
+
+    __tablename__ = "group_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String, unique=True)  # never the code itself
+    host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # 2 hours after it was made
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class GroupSuggestion(Base):
+    """One dish a friend asked for. It is not in the cart until the host presses Add."""
+
+    __tablename__ = "group_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_id: Mapped[int] = mapped_column(ForeignKey("group_links.id"), index=True)
+    name: Mapped[str] = mapped_column(String)  # what the friend typed, cleaned
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    status: Mapped[str] = mapped_column(String, default="waiting")  # waiting, added, removed
+
+
 # ---------- Genie, the chat agent ----------
 
 class ChatSession(Base):

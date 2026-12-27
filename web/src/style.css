@@ -251,6 +251,10 @@ a { color: inherit; }
 .tick { display: flex; align-items: center; gap: 12px; min-height: 44px; font-family: Mukta, sans-serif; cursor: pointer; } .tick input { width: 22px; height: 22px; accent-color: var(--coal); }
 .connect { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--line); display: grid; gap: 14px; justify-items: start; } .connect h2 { font-size: var(--t-title); } .connect code { font-family: "Courier Prime", monospace; overflow-wrap: anywhere; } .connect .pair { width: 100%; } .connect .key { width: 100%; padding: 16px; background: var(--paper); font-family: "Courier Prime", monospace; overflow-wrap: anywhere; display: grid; gap: 8px; justify-items: start; }
 
+/* Order with friends */
+.friends select, .friends input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 8px; background: none; }
+.friends ul { display: grid; gap: 10px; } .friends li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
+
 /* Phones and tablets */
 @media (max-width: 899px) {
   :root { --gx: 50%; --gy: 17%; --sx: 50%; --sy: 78%; }
