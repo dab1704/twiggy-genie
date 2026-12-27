@@ -17,7 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app import genie_store, llm, past_orders, swaps
 from app import genie_words as words
-from app.choices import label_choices
+from app.choices import label_choices, place_labels, places_to_choose
 from app.genie_tools import ALLOWED, LABELS, TOOLS, remove_untrusted, seen_dishes, shorten
 from app.limit_words import find_limits, find_spending_limit
 
@@ -25,6 +25,7 @@ PROMPT = """You are Genie, the food ordering assistant of Twiggy.
 - Use tools for every fact about food. Never invent dishes, prices or ids.
 - If the user states an allergy or diet, call add_dietary_limits BEFORE searching, and tell them it was saved to their profile (the app shows that message for you). A dislike such as "no onions" is not an allergy: treat it as a normal request.
 - Clear enough request (like "a light jain lunch"): act. Search, add the best match, say what you added.
+- When the user names a dish, search for it first. If several restaurants have it, call add_to_cart with the one you would pick: the app then lets the user choose the restaurant.
 - Exactly one match: act and say so. Two or more equally good matches, or too vague (like "something nice"): call ask_user once.
 - Ask at most ONE question per request. If the user already answered one, choose the best rated fit and say what you chose.
 - Sizes such as Regular or Large never need a question: take Regular, or the plain one.
@@ -85,6 +86,7 @@ class Chat:
         self.picked = ""  # the dish id behind the choice button the user pressed
         self.pool: list[dict] = []  # every dish found while answering this message
         self.usual: dict | None = None  # their most ordered dish, looked up only when the message mentions "usual"
+        self.cart_was_empty = False  # when this message arrived
         self.mcp: Client | None = None
 
     # ---------- talking ----------
@@ -381,6 +383,16 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
     if name == "cancel_order":
         return await ask_before_cancelling(chat, args, done)
 
+    if name == "add_to_cart" and chat.cart_was_empty and not chat.asked_before and not chat.picked and not done.get("changed"):
+        quantity = args.get("quantity") if type(args.get("quantity")) is int else 1
+        places = places_to_choose(chat.message, args.get("dish_id"), quantity, chat.pool, chat.data.get("limit"))
+        if places:  # several restaurants have the dish they named: they choose, not the model
+            options, chat.data["picks"] = place_labels(places)
+            chat.data["offer_quantity"] = quantity
+            chat.ask(words.say(chat.lang, "which_place"), options)
+            done["asked"] = chat.data["asked"] = True
+            return {"ok": "The app asked the user which restaurant they want."}
+
     find = args.pop("find", "") if name == "get_menu" else ""
     if name == "search_restaurants":
         args["limit"] = 5
@@ -466,6 +478,19 @@ async def agent(chat: Chat, cart: dict, was_waiting: bool, switch: dict | None) 
 
 # ---------- one message ----------
 
+async def add_and_preview(chat: Chat, dish_id: str, quantity: int) -> None:
+    """The user pressed a restaurant button: code adds that dish, no model needed. The server still checks it."""
+    chat.data.pop("asked", None)  # the question is answered
+    try:
+        cart = await chat.tool("add_to_cart", {"dish_id": dish_id, "quantity": quantity})
+    except ToolFailed as error:
+        chat.say(error.message)
+        return
+    chat.emit("cart", cart)
+    chat.state = chat.resting_state(cart)
+    await preview(chat)
+
+
 async def set_to_one(chat: Chat, line: dict) -> None:
     """"only one": code does it, no model needed."""
     try:
@@ -518,6 +543,7 @@ async def answer(chat: Chat) -> None:
         chat.data.pop("limit", None)
     picks = chat.data.pop("picks", {})  # only the very next message can press a button
     chat.picked = picks.get(chat.message.casefold(), "")
+    offer_quantity = chat.data.pop("offer_quantity", None)  # set when code asked "which restaurant?"
 
     # First of all, without the model: a clearly stated allergy or diet is saved and enforced.
     allergens, diet = find_limits(chat.message)
@@ -531,6 +557,7 @@ async def answer(chat: Chat) -> None:
         chat.saved_limits = [f"allergy to {a}" for a in allergens] + ([f"{diet} diet"] if diet else [])
 
     cart = await chat.tool("view_cart", {}, show=False)
+    chat.cart_was_empty = not cart["items"]
     waiting = chat.state == "AWAITING_CONFIRM" and "confirm" in chat.data
     switch = chat.data.pop("switch", None)  # only the very next message can answer it
     cancel_id = chat.data.pop("cancel", None)  # the same: a later "yes" can never cancel an order
@@ -560,6 +587,8 @@ async def answer(chat: Chat) -> None:
         chat.ask(words.say(chat.lang, "which_dish", count=words.only_a_quantity(chat.message)), [])
     elif len(cart["items"]) == 1 and words.just_one(chat.message):
         await set_to_one(chat, cart["items"][0])
+    elif chat.picked and offer_quantity and not cart["items"]:
+        await add_and_preview(chat, chat.picked, offer_quantity)
     elif which := past_orders.wants(chat.message):
         await order_from_memory(chat, cart, which)
     else:

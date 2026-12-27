@@ -133,6 +133,7 @@ Code asks the questions that must never be skipped:
 |---|---|
 | A dish from another restaurant | "Clear the cart and add this instead?" |
 | "Make it five" with an empty cart | "Which dish?" |
+| The user names a dish that several restaurants have | "Which one would you like?", with price and time for each |
 | A preview is shown | "Shall I place this order?" |
 | Total over budget | "Do you still want it?" |
 | Total above ₹2,000 | "Should I really place it?" |

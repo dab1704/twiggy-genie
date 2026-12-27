@@ -173,7 +173,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
                 : m.who === "user" ? <p key={m.id} className="mine">{m.text}</p>
                 : <Said key={m.id} {...m} />)}
               {t === turns.length - 1 && busy && turn.at(-1).who === "user" && <p className="did now going"><Decode text="Reading your message" /></p>}
-              {t === turns.length - 1 && !busy && question?.options.length > 0 && <div className="ideas">{question.options.map((o) => <button key={o} onClick={() => send(o)}>{o[0].toUpperCase() + o.slice(1)}</button>)}</div>}
+              {t === turns.length - 1 && !busy && question?.options.length > 0 && <div className="ideas">{question.options.map((o) => <button key={o} onClick={() => send(o)}><Option text={o} /></button>)}</div>}
             </div>
           ))}
         </div>
@@ -199,6 +199,13 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
       </aside>
     </main>
   );
+}
+
+// "Fruit Custard at Desi Cafe 55, ₹100, 42 min" becomes the dish on the left, and price and time on the right.
+function Option({ text }) {
+  const at = text.lastIndexOf(", ₹");
+  if (at < 0) return text[0].toUpperCase() + text.slice(1);
+  return <><span>{text.slice(0, at)}</span>{" "}<b>{text.slice(at + 2)}</b></>;
 }
 
 // One reply. The shorter it is, the bigger it speaks.
