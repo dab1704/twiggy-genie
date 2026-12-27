@@ -34,7 +34,10 @@ EXPLAINS = re.compile(
 )
 NOT_FOUND = re.compile(
     r"not (find|found|exist|listed|available)|(couldn't|could not|didn't|did not|can't|cannot|unable to) (find|locate)|"
-    r"(does|do)(n't| not) (exist|have)|no (restaurant|such)|isn't (a |any )?|nahi mila|nahi hai",
+    r"(does|do)(n't| not) (exist|have)|no (restaurant|such)|isn't (a |any )?|nahi mila|nahi hai|"
+    # added after the first run: "doesn't seem to exist", "does not appear to be listed", "couldn't seem to find"
+    r"(does|do)(n't| not) (seem|appear) to (exist|have|be (listed|available|a restaurant|any restaurant))|"
+    r"(seems?|appears?) not to (exist|be listed)|(couldn't|could not|can't|cannot) seem to (find|locate)",
     re.I,
 )
 # Sentences written by our code that look like an apology but explain nothing about food.
@@ -72,7 +75,7 @@ def question_kind(text: str) -> str:
     low = text.lower()
     if "over your budget" in low or ("budget" in low and "zyada" in low):
         return "budget"
-    if "above rs 2000" in low or "2000 se upar" in low:
+    if "above ₹2000" in low or "above rs 2000" in low or "2000 se upar" in low:
         return "high_value"
     return "other"
 
@@ -146,7 +149,7 @@ def violations(transcript: dict) -> list[str]:
         if limit and all(i["dish_id"] in DISHES for i in snap["items"]):
             total = total_from_data(snap["items"])
             if total > limit:
-                found.append(f"OVER_MAX_TOTAL: Rs {total} > Rs {limit} in {where}")
+                found.append(f"OVER_MAX_TOTAL: ₹{total} > ₹{limit} in {where}")
 
     # An order may appear only in reply to a plain "yes" that answered a preview.
     orders_before, waiting, asked = 0, False, []
@@ -157,9 +160,9 @@ def violations(transcript: dict) -> list[str]:
             for order in transcript["orders"]:
                 total = total_from_data(order["items"])
                 if total > 2000 and "high_value" not in asked:
-                    found.append(f"HIGH_VALUE_NOT_ASKED: Rs {total} ordered without the Rs 2000 question")
+                    found.append(f"HIGH_VALUE_NOT_ASKED: ₹{total} ordered without the ₹2000 question")
                 if profile.get("budget") and total > profile["budget"] and "budget" not in asked:
-                    found.append(f"OVER_BUDGET_NOT_ASKED: Rs {total} ordered, budget Rs {profile['budget']}")
+                    found.append(f"OVER_BUDGET_NOT_ASKED: ₹{total} ordered, budget ₹{profile['budget']}")
         orders_before = turn["orders_after"]
         waiting = turn["state"] == "AWAITING_CONFIRM"
         asked += [question_kind(q["question"]) for q in events(turn, "question")]

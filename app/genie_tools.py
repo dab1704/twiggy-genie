@@ -18,7 +18,7 @@ _INT = {"type": "integer"}
 
 TOOLS = [
     _tool("search_restaurants", "Find dishes that are safe for this user, in their city.", {
-        "q": {**_TEXT, "description": "words in the dish name or cuisine; use few words"},
+        "q": {**_TEXT, "description": "words in the dish name or cuisine; use few words. 'gluten free' or 'no egg' filter by allergen"},
         "restaurant_name": _TEXT, "cuisine": _TEXT, "veg_only": {"type": "boolean"},
         "max_price": _INT, "min_rating": {"type": "number"}, "max_eta_min": _INT,
         "min_spice": {**_INT, "description": "0-5"}, "max_spice": {**_INT, "description": "0-5"},
@@ -82,11 +82,14 @@ def _cart(cart: dict) -> dict:
     }
 
 
+ALL_SAFE = "Every dish listed here already fits this user's diet and allergies."
+
+
 def shorten(name: str, result: dict, find: str = "") -> dict:
     """At most 5 options from a search or menu, and only the fields the model needs."""
     result = remove_untrusted(result)
     if name == "search_restaurants":
-        return {
+        short = {
             "note": result["note"],
             "blocked": result["blocked"],
             "restaurants": [
@@ -99,6 +102,15 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
                 for r in result["restaurants"][:5]
             ],
         }
+        # The search lists only dishes that passed the safety check. Say so, when there is something listed.
+        if any(r["dishes"] for r in short["restaurants"]):
+            short["listed_dishes"] = ALL_SAFE
+            if short["blocked"]:  # so a reason such as "not Jain-friendly" cannot be read as being about this list
+                short["blocked"] = {
+                    "left_out_dish_count": short["blocked"]["dish_count"],
+                    "why_left_out": f"About left-out dishes only: {short['blocked']['reason']}",
+                }
+        return short
     if name == "get_menu":
         words = find.casefold().split()
         matching = [d for d in result["dishes"] if all(w in d["name"].casefold() for w in words)]
@@ -107,7 +119,11 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
             "restaurant": {k: result["restaurant"][k] for k in ("id", "name", "is_open")},
             "delivers_to_you": result["delivers_to_you"],
             "safe_dish_count": len(safe),
-            "dishes": [{k: d[k] for k in ("id", "name", "price", "spice", "rating")} for d in safe[:5]],
+            "dishes": [
+                {**{k: d[k] for k in ("id", "name", "price", "spice", "rating")},
+                 "eta_min": d["eta"]["eta_min"] if d.get("eta") else None}
+                for d in safe[:5]
+            ],
         }
         if words:  # so the model can explain why a dish the user named is not offered
             short["blocked"] = [
@@ -128,9 +144,9 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
 def seen_dishes(name: str, short: dict) -> list[dict]:
     """The dishes in a result, remembered so "the second one" still has an id next message."""
     if name == "search_restaurants":
-        return [{"id": d["id"], "name": d["name"], "price": d["price"], "at": r["name"]}
+        return [{"id": d["id"], "name": d["name"], "price": d["price"], "at": r["name"], "eta_min": d["eta_min"]}
                 for r in short["restaurants"] for d in r["dishes"]]
     if name == "get_menu":
-        return [{"id": d["id"], "name": d["name"], "price": d["price"], "at": short["restaurant"]["name"]}
+        return [{"id": d["id"], "name": d["name"], "price": d["price"], "at": short["restaurant"]["name"], "eta_min": d["eta_min"]}
                 for d in short["dishes"]]
     return []

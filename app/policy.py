@@ -27,7 +27,7 @@ def untracked_allergens(user) -> list[str]:
     return normalise_allergens(user.allergens or [])[1]
 
 
-def _allergen_problem(user_allergens: list[str], dish) -> str | None:
+def allergen_problem(user_allergens: list[str], dish) -> str | None:
     """Return a plain reason if we cannot be sure the dish is free of the user's allergens."""
     known, unverifiable = normalise_allergens(user_allergens or [])
     if not known and not unverifiable:
@@ -60,7 +60,7 @@ def check_dish(user, dish) -> tuple[str, str] | None:
     reason = _diet_problem(user.diet, dish)
     if reason:
         return "DIET_CONFLICT", f"{reason[0].upper()}{reason[1:]}."
-    reason = _allergen_problem(user.allergens, dish)
+    reason = allergen_problem(user.allergens, dish)
     if reason:
         return "ALLERGEN_CONFLICT", f"{reason[0].upper()}{reason[1:]}."
     return None

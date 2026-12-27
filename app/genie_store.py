@@ -15,8 +15,8 @@ from starlette.concurrency import run_in_threadpool
 from app.db import get_engine
 from app.models import ChatMessage, ChatSession, LLMCall, now_utc
 
-# Longer than the slowest possible message. If the server dies mid-message, the chat frees itself after this.
-BUSY_FOR = timedelta(minutes=4)
+# A chat lock ends by itself after this. Locks left by a stopped server are also freed when the app starts.
+BUSY_FOR = timedelta(minutes=3)
 
 
 def open_session() -> Session:
@@ -57,6 +57,14 @@ def claim(user_id: int) -> bool:
 def release(user_id: int) -> None:
     with open_session() as session:
         session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(busy_until=None))
+        session.commit()
+
+
+@in_worker_thread
+def free_old_locks() -> None:
+    """Called when the app starts: a message that was running in the old process will never finish."""
+    with open_session() as session:
+        session.execute(update(ChatSession).where(ChatSession.busy_until.is_not(None)).values(busy_until=None))
         session.commit()
 
 

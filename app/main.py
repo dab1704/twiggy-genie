@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.routing import Route
 
+from app import genie_store
 from app.db import get_session
 from app.errors import AppError, add_error_handlers
 from app.mcp_server import mcp, mcp_app
@@ -21,6 +22,10 @@ from app.routes_restaurants import router as restaurants_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        await genie_store.free_old_locks()
+    except Exception as error:  # the app must still start; the locks also end by themselves
+        print(f"Could not free old chat locks: {type(error).__name__}")
     async with mcp.session_manager.run():  # the MCP server needs this running (once per server object)
         yield
 

@@ -41,19 +41,19 @@ The user types "a light jain lunch" on the website.
 1. The browser sends `POST /api/chat` with the user's token.
 2. The server finds the user from the token. It allows one message at a time and 60 per hour.
 3. Genie saves the message and loads the chat state. It opens an MCP client to `/mcp` with the same token.
-4. Code looks for a clearly stated allergy or diet. If it finds one, it saves it first with `add_dietary_limits`.
+4. Code looks for a clearly stated allergy or diet. If it finds one, it saves it first with `add_dietary_limits`. It also looks for a spending limit such as "under 300", and keeps it until an order is placed or the user changes it.
 5. Code reads the cart. It sends the model the rules, the cart and the last 10 messages.
 6. The model asks for `search_restaurants`. The server searches only the user's city and lists only safe dishes.
 7. Genie removes restaurant descriptions and shortens the result. The model sees it.
 8. The model asks for `add_to_cart`. The server checks the address, dish, city, open state, diet, allergens, one-restaurant rule and quantity.
-9. The cart changed, so code calls `preview_order`. The confirmation id is stored on the server. The browser gets the preview **without** the id.
+9. The cart changed, so code calls `preview_order`, with the spending limit as `max_total`. Over the limit, the preview says so. The confirmation id is stored on the server. The browser gets the preview **without** the id.
 10. The user presses "Place order" or types "yes". The model is not called.
-11. If the total is over budget or above Rs 2,000, code asks about each one.
+11. If the total is over budget or above ₹2,000, code asks about each one.
 12. Code calls `place_order`. In one database transaction the server:
     1. locks the cart, then the confirmation;
     2. returns the old order if this id was already used;
     3. refuses an expired or replaced id;
-    4. refuses if the cart, a price or the address differs from the preview;
+    4. refuses if the cart, a price or the address differs from the preview (a cart changed and then changed back is the same cart, so the id still works);
     5. checks open state, city, diet and allergens again;
     6. checks the two extra confirmations;
     7. saves the order, marks the id used and empties the cart.
@@ -107,6 +107,12 @@ The model is told:
 - if the request is clear, act: search, add the best match, say what was added;
 - if two or more matches are equally good, or the request is too vague, ask **one** question with 2 to 4 options.
 
+Code enforces the "one": after a question, the model is not offered `ask_user` again until the request is over (the cart changes, a preview is due, you say yes or no, or Genie's reply asks nothing).
+
+Choices show the price and delivery time, added by code from dishes it has seen (`app/choices.py`).
+
+For a swap, code first reads the menu of the restaurant already in the cart and gives the model the dishes that fit (`app/swaps.py`). "Less spicy" means a lower spice level. "Only one" sets the quantity to 1.
+
 Code asks the questions that must never be skipped:
 
 | Situation | Code asks |
@@ -115,7 +121,7 @@ Code asks the questions that must never be skipped:
 | "Make it five" with an empty cart | "Which dish?" |
 | A preview is shown | "Shall I place this order?" |
 | Total over budget | "Do you still want it?" |
-| Total above Rs 2,000 | "Should I really place it?" |
+| Total above ₹2,000 | "Should I really place it?" |
 
 The first part depends on the model. The table does not.
 
@@ -142,7 +148,7 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 - If all fail, Genie says so. The cart stays. No preview is made, because an edit may be half done.
 - Saying "yes" to a preview needs no model.
 - If `place_order` fails for an unknown reason, Genie keeps the same id. Trying again cannot create a second order.
-- If the server dies during a message, the chat unlocks itself after 4 minutes.
+- If the server restarts during a message, old chat locks are freed when it starts. A lock also ends by itself after 3 minutes.
 
 ## Decisions and trade-offs
 
@@ -162,7 +168,7 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 
 ## What I would do next
 
-1. Fix the failures from the eval run. (TODO-EVALS)
+1. Run all 40 intents again and fix what still fails. The first run passed 34 of 40. Second run: TODO-SECOND-RUN.
 2. Ask outside AI apps for a human confirmation that the server can check, for example a confirm button on our website.
 3. Push order status to the chat over SSE.
 4. Stream replies word by word from the model.

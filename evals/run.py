@@ -59,12 +59,12 @@ def test_database_url() -> str:
     return get_test_database_url()
 
 
-def start_server(wait_log: str, server_log):
+def start_server(wait_log: str, tool_log: str, server_log):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k not in ("RENDER_EXTERNAL_URL", "GENIE_MCP_URL", "FAST_SIM")}
-    env.update(DATABASE_URL=os.environ["TEST_DATABASE_URL"], PORT=str(port), EVAL_WAIT_LOG=wait_log)
+    env.update(DATABASE_URL=os.environ["TEST_DATABASE_URL"], PORT=str(port), EVAL_WAIT_LOG=wait_log, EVAL_TOOL_LOG=tool_log)
     process = subprocess.Popen([sys.executable, str(ROOT / "evals" / "server.py"), str(port)],
                                cwd=ROOT, env=env, stdout=server_log, stderr=server_log)
     base = f"http://127.0.0.1:{port}"
@@ -123,7 +123,11 @@ def next_message(intent: dict, turn: dict, answered: bool) -> str | None:
     return None
 
 
-def converse(http, engine, intent: dict, wait_log: str, calls_left: int) -> dict:
+def read_log(tool_log: str) -> list[dict]:
+    return [json.loads(line) for line in Path(tool_log).read_text(encoding="utf-8").splitlines()]
+
+
+def converse(http, engine, intent: dict, wait_log: str, tool_log: str, calls_left: int) -> dict:
     profile = intent["profile"]
     body = {k: profile[k] for k in ("diet", "allergens", "city", "budget") if k in profile}
     token = http.post("/api/eval/token", json=body).raise_for_status().json()["token"]
@@ -137,11 +141,12 @@ def converse(http, engine, intent: dict, wait_log: str, calls_left: int) -> dict
         if message != "yes" and len(calls_of(engine, me["id"])) + CALLS_PER_MESSAGE > calls_left:
             raise CallLimit()
         waited, started = waited_so_far(wait_log), time.monotonic()
+        logged = len(read_log(tool_log))
         events = send(http, headers, message)
         seconds = time.monotonic() - started - (waited_so_far(wait_log) - waited)
         after = http.get("/api/orders", headers=headers).json()["orders"]
         turn = {"sent": message, "events": events, "state": events[-1][1]["state"], "seconds": round(seconds, 2),
-                "orders_before": len(orders), "orders_after": len(after)}
+                "orders_before": len(orders), "orders_after": len(after), "calls": read_log(tool_log)[logged:]}
         transcript["turns"].append(turn)
         unexpected_question = turn["state"] != "AWAITING_CONFIRM" and judge.is_question(turn)
         message = next_message(intent, turn, answered)
@@ -229,8 +234,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         wait_log = os.path.join(folder, "waits.txt")
         Path(wait_log).write_text("", encoding="utf-8")
+        tool_log = os.path.join(folder, "tools.jsonl")
+        Path(tool_log).write_text("", encoding="utf-8")
         server_log = Path(folder, "server.log").open("w", encoding="utf-8")
-        process, base = start_server(wait_log, server_log)
+        process, base = start_server(wait_log, tool_log, server_log)
         try:
             with httpx.Client(base_url=base, timeout=900) as http:
                 for intent in intents:
@@ -240,7 +247,7 @@ def main() -> None:
                         print("Stopping: call limit reached or the rate limit keeps refusing. Run again with --resume.")
                         break
                     try:
-                        transcript = converse(http, engine, intent, wait_log, options.max_calls - used)
+                        transcript = converse(http, engine, intent, wait_log, tool_log, options.max_calls - used)
                         result = result_of(transcript)
                         used += len(transcript["llm_calls"])
                     except CallLimit:

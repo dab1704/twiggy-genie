@@ -68,6 +68,12 @@ def summarise(results: list[dict]) -> dict:
     }
 
 
+JUDGE_NOTE = (
+    "Judge change: after the first run (2026-12-27, reported as 34 of 40) the judge was changed to accept "
+    "\"doesn't seem to exist\" and similar for intent 6. The first run was not judged again."
+)
+
+
 def _short(text: str) -> str:
     return text.replace("|", "/").replace("\n", " ")
 
@@ -96,6 +102,8 @@ def markdown(label: str, date: str, summary: dict, results: list[dict]) -> str:
         "",
         "Latency leaves out the waiting added to stay under the free-tier rate limit. Tool calls are the ones",
         "Genie shows the user. Thinking tokens that the API does not report are not in the token or cost numbers.",
+        "",
+        JUDGE_NOTE,
     ]
     for title, special in (("Normal intents", False), ("Intents the data cannot meet (5, 15, 20, 29, 34) and 6", True)):
         lines += ["", f"## {title}", "",

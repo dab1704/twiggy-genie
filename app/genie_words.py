@@ -60,6 +60,16 @@ def only_a_quantity(message: str) -> int | None:
     return _NUMBERS.get(word) or int(word)
 
 
+_JUST_ONE = re.compile(
+    r"(?:please )?(?:(?:make it )?(?:only|just) (?:one|1)|(?:sirf|bas) ek(?: hi)?(?: kar do| chahiye)?|ek hi)(?: please)?"
+)
+
+
+def just_one(message: str) -> bool:
+    """True for "only one" and the like, when the message says nothing else."""
+    return bool(_JUST_ONE.fullmatch(clean(message)))
+
+
 def claims_order_placed(text: str) -> bool:
     return bool(re.search(
         r"order (has been |is |was )?(placed|confirmed)|placed (your|the) order|order ho gaya|order (place )?kar diya",
@@ -77,11 +87,12 @@ SENTENCES = {
         "saved": "I saved this to your profile: {what}. You can change it only on the profile page.",
         "not_saved": "I could not save your allergy or diet, so I have not done anything else. {why}",
         "not_ordered": "Okay, I have not ordered. Your cart is as you left it.",
-        "preview": "Here is your order from {restaurant}:\n{lines}\nTotal: Rs {total}. Delivery in about {eta} minutes to "
-                   "{address}.\nShall I place this order? (yes / no, or tell me what to change)",
-        "over_budget": "The total Rs {total} is over your budget of Rs {limit}. Do you still want it? (yes / no)",
-        "high_value": "This is a large order: Rs {total}, above Rs 2000. Should I really place it? (yes / no)",
-        "placed": "Order placed! Order #{id} from {restaurant}, total Rs {total}, arriving in about {eta} minutes.",
+        "preview": "Here is your order from {restaurant}:\n{lines}\nTotal: ₹{total}. Delivery in about {eta} minutes to "
+                   "{address}.\n{warning}Shall I place this order? (yes / no, or tell me what to change)",
+        "over_note": "Note: this is over your spending limit of ₹{limit}.",
+        "over_budget": "The total ₹{total} is over your budget of ₹{limit}. Do you still want it? (yes / no)",
+        "high_value": "This is a large order: ₹{total}, above ₹2000. Should I really place it? (yes / no)",
+        "placed": "Order placed! Order #{id} from {restaurant}, total ₹{total}, arriving in about {eta} minutes.",
         "clear_cart": "Your cart has dishes from another restaurant. Should I clear it and add the new dish instead?",
         "llm_down": "Sorry, I cannot reach my AI model right now. Your cart is safe. Please try again in a minute.",
         "not_done": "I could not finish that. Your cart is safe. Please try saying it more simply.",
@@ -95,11 +106,12 @@ SENTENCES = {
         "saved": "Maine aapke profile mein save kar diya: {what}. Ise sirf profile page par badal sakte hain.",
         "not_saved": "Aapki allergy ya diet save nahi ho payi, isliye maine aur kuch nahi kiya. {why}",
         "not_ordered": "Theek hai, order nahi kiya. Aapka cart waisa hi hai.",
-        "preview": "{restaurant} se aapka order:\n{lines}\nTotal: Rs {total}. Lagbhag {eta} minute mein {address} par "
-                   "pahunchega.\nOrder kar doon? (haan / nahi, ya batayein kya badalna hai)",
-        "over_budget": "Total Rs {total} aapke budget Rs {limit} se zyada hai. Phir bhi order karoon? (haan / nahi)",
-        "high_value": "Yeh bada order hai: Rs {total}, Rs 2000 se upar. Pakka order karoon? (haan / nahi)",
-        "placed": "Order ho gaya! {restaurant} se order #{id}, total Rs {total}, lagbhag {eta} minute mein.",
+        "preview": "{restaurant} se aapka order:\n{lines}\nTotal: ₹{total}. Lagbhag {eta} minute mein {address} par "
+                   "pahunchega.\n{warning}Order kar doon? (haan / nahi, ya batayein kya badalna hai)",
+        "over_note": "Dhyan dein: yeh aapki limit ₹{limit} se zyada hai.",
+        "over_budget": "Total ₹{total} aapke budget ₹{limit} se zyada hai. Phir bhi order karoon? (haan / nahi)",
+        "high_value": "Yeh bada order hai: ₹{total}, ₹2000 se upar. Pakka order karoon? (haan / nahi)",
+        "placed": "Order ho gaya! {restaurant} se order #{id}, total ₹{total}, lagbhag {eta} minute mein.",
         "clear_cart": "Cart mein doosre restaurant ki dishes hain. Cart khaali karke nayi dish daal doon?",
         "llm_down": "Maaf kijiye, abhi AI model se baat nahi ho pa rahi. Aapka cart safe hai. Thodi der mein try karein.",
         "not_done": "Main yeh poora nahi kar paaya. Aapka cart safe hai. Thoda simple bolkar try karein.",

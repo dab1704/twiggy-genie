@@ -134,7 +134,7 @@ class PreviewOutput(BaseModel):
     budget_limit: int | None
     needs_budget_confirmation: bool = Field(description="If true, place_order needs budget_confirmed=true after the user agrees")
     needs_high_value_confirmation: bool = Field(
-        description="If true (total above Rs 2000), place_order needs high_value_confirmed=true after the user agrees"
+        description="If true (total above ₹2000), place_order needs high_value_confirmed=true after the user agrees"
     )
     confirmation_id: str = Field(description="Give this to place_order. Valid 10 minutes, for this exact cart, one order only.")
     expires_at: datetime

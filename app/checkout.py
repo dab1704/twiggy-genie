@@ -153,9 +153,9 @@ def _confirm_flags(total: int, limit: int | None, budget_confirmed: bool, high_v
     """Both flags can be needed at once. Then both must be true."""
     needs = []
     if limit is not None and total > limit and not budget_confirmed:
-        needs.append(f"budget_confirmed=true (the total Rs {total} is over your limit of Rs {limit})")
+        needs.append(f"budget_confirmed=true (the total ₹{total} is over your limit of ₹{limit})")
     if total > HIGH_VALUE_LIMIT and not high_value_confirmed:
-        needs.append(f"high_value_confirmed=true (the total Rs {total} is above Rs {HIGH_VALUE_LIMIT})")
+        needs.append(f"high_value_confirmed=true (the total ₹{total} is above ₹{HIGH_VALUE_LIMIT})")
     if not needs:
         return
     code = "OVER_BUDGET" if needs[0].startswith("budget") else "HIGH_VALUE_NEEDS_CONFIRMATION"
@@ -227,7 +227,7 @@ def _place(session: Session, user: User, confirmation_id, budget_confirmed: bool
     # 6. Re-check every rule against the data as it is now.
     _refuse_if_problem(view)
 
-    # 7. Over the limit, and above Rs 2,000, each need the user's explicit yes.
+    # 7. Over the limit, and above ₹2,000, each need the user's explicit yes.
     #    The limit is the lower of the one stored at preview and the profile budget now.
     limit = _lower_limit(confirmation.budget_limit, user.budget)
     _confirm_flags(view["total"], limit, budget_confirmed, high_value_confirmed)

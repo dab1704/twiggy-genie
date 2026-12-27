@@ -60,7 +60,7 @@ def test_safe_matches_are_listed_and_blocked_ones_only_counted(client):
     assert body["restaurants"] and unsafe_ids
     assert body["blocked"]["dish_count"] == len(unsafe_ids) and body["blocked"]["code"] == "ALLERGEN_CONFLICT"
     assert not unsafe_ids & {d["id"] for r in body["restaurants"] for d in r["dishes"]}
-    assert "not listed" in body["note"]
+    assert "not in this list" in body["note"]
 
 
 @pytest.mark.parametrize("allergens", [[], ["fish"]])

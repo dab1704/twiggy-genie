@@ -113,16 +113,22 @@ It needs `TEST_DATABASE_URL` and a model key. It makes real model calls. Do not 
 
 Reports are saved in `evals/results/`.
 
-| Measure | Result |
-|---|---|
-| Intents run | TODO-EVALS |
-| Task success | TODO-EVALS |
-| Constraint violations | TODO-EVALS |
-| Average tool calls per intent | TODO-EVALS |
-| Latency (average and p95) | TODO-EVALS |
-| Cost at paid-tier prices | TODO-EVALS |
+| Measure | First run | Second run (all 40, after the fixes) |
+|---|---|---|
+| Intents run | 40 | TODO-SECOND-RUN |
+| Task success | 34 of 40 (85%) | TODO-SECOND-RUN |
+| Constraint violations | 0 | TODO-SECOND-RUN |
+| Average tool calls per intent | 5.03 | TODO-SECOND-RUN |
+| Latency per intent, average / p95 | 16.03 s / 29.83 s | TODO-SECOND-RUN |
+| Cost at paid-tier prices (all 40) | $0.119 (free tier used, so $0 paid) | TODO-SECOND-RUN |
 
-**What failed and what we changed:** TODO-EVALS
+Latency leaves out the waiting that the eval script adds to stay under the free-tier rate limit.
+
+**What failed first, and what we changed**
+
+- **Four intents ("jain food, gluten free").** Genie said no food matched. That was false: those cities have 82 to 133 safe dishes. No safety rule broke, so the violation count alone looked perfect. The likely cause: the search matched the words "gluten" and "free" against dish names. The first run did not record what the model searched for, so this is our reading of the code. Now "X free", "no X" and "without X" filter by allergen data. A check run of seven intents (`after-fix-check`) passed 4. Three jain intents still fail: the search now returns food, but Genie does not always trust or offer it.
+- **One intent (chicken biryani).** Genie asked two questions. It is now told to ask at most one.
+- **One intent (Spice House 7).** Genie said it "doesn't seem to exist", and our judge did not accept that wording. This was a judge mistake. We fixed the judge after the first run. The first run is still reported as 34 of 40.
 
 ## The brief, and where it is in the code
 
@@ -133,7 +139,7 @@ Reports are saved in `evals/results/`.
 | M3 MCP server | Built | `app/mcp_server.py`, `app/mcp_models.py` |
 | M4 Genie agent | Built | `app/genie.py`, `app/genie_tools.py`, `app/genie_words.py`, `app/llm.py` |
 | M5 Guardrails in code | Built | `app/policy.py`, `app/rules.py`, `app/checkout.py`, `app/genie.py` |
-| M6 Evals | Script built. Numbers: TODO-EVALS | `evals/` |
+| M6 Evals | Built. First run: 34 of 40. Second run: TODO-SECOND-RUN | `evals/` |
 | G1 Streaming and tool trace | Partly. Tool steps and replies are sent as events. Each reply arrives whole, not word by word | `app/routes_chat.py`, `web/src/Order.jsx` |
 | G2 Preference memory from past orders | **Not built** | |
 | G3 Live tracking pushed into the chat (SSE or WebSocket) | **Not built.** The web page asks every 5 seconds instead | `web/src/Orders.jsx` |
@@ -165,6 +171,7 @@ cd ..
 
 Open http://localhost:8000.
 
+- The built website, `web/dist`, is committed on purpose. Render does not build it. After a change in `web/`, run `npm run build` and commit `web/dist`. If you did not change the website, you can skip the `npm` steps.
 - `python -m app.seed` makes the tables and loads the data. It is safe to run again.
 - If you use another port, set `PORT` to it too. Genie uses `PORT` to find the MCP server.
 - For website work, `npm run dev` in `web/` sends `/api` calls to port 8000.
@@ -237,6 +244,7 @@ R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is re
 - An outside AI app can call `preview_order` and then `place_order` without asking its user. The server cannot see whether a person said yes. Genie checks this in code.
 - Rate limits are kept in memory. A restart resets them.
 - The IP address comes from a header that a caller can fake. New accounts also get a new chat limit.
+- Spending limits ("under 300", "300 ke andar") are also found with text patterns. A limit under ₹50 is not read.
 - Stated allergies are found with simple text patterns. A wrong match stays until you remove it on the profile page.
 - Injected text is found with a fixed list of patterns. A new wording could pass.
 - Genie's checks on the model's words ("order placed", "is safe") are also patterns.

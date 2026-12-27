@@ -292,7 +292,7 @@ def test_both_flags_are_asked_separately(client, engine, model, flags_sent):
     ]
     assert chat(client, user, "the big order").state == "AWAITING_CONFIRM"
     assert "over your budget" in chat(client, user, "yes").all("question")[0]["question"]
-    assert "above Rs 2000" in chat(client, user, "yes").all("question")[0]["question"]
+    assert "above ₹2000" in chat(client, user, "yes").all("question")[0]["question"]
     assert flags_sent == []
     assert chat(client, user, "yes").state == "ORDERED"
     assert flags_sent == [(True, True)] and order_count(engine, client, user) == 1

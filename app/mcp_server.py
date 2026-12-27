@@ -93,7 +93,7 @@ async def _run(work):
 
 @mcp.tool()
 async def search_restaurants(
-    q: Annotated[str | None, Field(max_length=100, description="Words to match in dish names or cuisine, e.g. 'paneer biryani'. 'spicy', 'veg' and 'jain' work as filters")] = None,
+    q: Annotated[str | None, Field(max_length=100, description="Words to match in dish names or cuisine, e.g. 'paneer biryani'. 'spicy', 'veg', 'jain', 'gluten free' and 'no egg' work as filters")] = None,
     restaurant_name: Annotated[str | None, Field(max_length=100, description="Part of a restaurant name")] = None,
     cuisine: Annotated[str | None, Field(max_length=100, description="Cuisine, e.g. 'South Indian'")] = None,
     veg_only: Annotated[bool, Field(description="Only vegetarian dishes")] = False,
@@ -193,8 +193,8 @@ async def preview_order(
 ) -> PreviewOutput:
     """Check the whole order and get a confirmation_id. Show the user the dishes, total, address and ETA.
 
-    Use it when the cart is ready. Any later cart change makes the id invalid, and a new preview replaces
-    older ids. The confirmation_id lasts 10 minutes and can make one order. This does not place an order.
+    Use it when the cart is ready. place_order refuses the id while the cart differs from this preview (if it
+    is changed back, the id works again), and a new preview replaces older ids. The confirmation_id lasts 10 minutes and can make one order. This does not place an order.
     """
     return PreviewOutput.model_validate(await _run(lambda session, user: checkout.preview_order(session, user, max_total)))
 
@@ -205,7 +205,7 @@ async def place_order(
     budget_confirmed: Annotated[StrictBool, Field(
         description="true only if the user clearly agreed to spend over their budget limit")] = False,
     high_value_confirmed: Annotated[StrictBool, Field(
-        description="true only if the user clearly agreed to an order above Rs 2,000")] = False,
+        description="true only if the user clearly agreed to an order above ₹2,000")] = False,
 ) -> PlacedOrderOutput:
     """Place the order. Call this only after the user has seen the preview and clearly said yes.
 

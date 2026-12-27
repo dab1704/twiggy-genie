@@ -8,8 +8,8 @@ from app.eta import eta_breakdown, haversine_km
 from app.errors import AppError
 from app.ids import is_text_id
 from app.models import Dish, Restaurant, User
-from app.policy import check_dish, untracked_allergens
-from app.search_words import SPICY_MIN, all_words_match, read_search_text
+from app.policy import allergen_problem, check_dish, untracked_allergens
+from app.search_words import SPICY_MIN, all_words_match, read_avoids, read_search_text
 
 HIDDEN_DESCRIPTION = "[hidden: contained instructions]"
 SORTS = ("distance", "eta", "rating", "price")
@@ -57,7 +57,7 @@ def _search_note(user: User, found: bool, blocked: dict | None) -> str | None:
         )
     what = f"{blocked['dish_count']} matching dishes in {blocked['restaurant_count']} restaurants"
     if found:
-        return f"{what} are not listed because they are not safe for you. {blocked['reason']}"
+        return "Some other dishes were left out because they break this user's rules. They are not in this list."
     return f"{what} were found, but none is safe for you. {blocked['reason']}"
 
 
@@ -103,7 +103,8 @@ def search_restaurants(
         for dish in session.scalars(select(Dish).where(Dish.restaurant_id.in_(dishes_by_restaurant)).order_by(Dish.id)):
             dishes_by_restaurant[dish.restaurant_id].append(dish)
 
-    words, wishes = read_search_text(q)
+    rest, avoid = read_avoids(q)  # "gluten free" filters by allergen data, not by dish name
+    words, wishes = read_search_text(rest)
     veg_only = veg_only or "veg" in wishes
     if "spicy" in wishes and min_spice is None and max_spice is None:
         min_spice = SPICY_MIN
@@ -125,6 +126,8 @@ def search_restaurants(
             if "jain" in wishes and not (dish.veg_type == "veg" and dish.jain_friendly):
                 continue
             if "nonveg" in wishes and dish.veg_type != "nonveg":
+                continue
+            if avoid and allergen_problem(avoid, dish):  # contains it, or the data is missing or unclear
                 continue
             if not all_words_match(words, f"{dish.name} {r.cuisine}"):
                 continue

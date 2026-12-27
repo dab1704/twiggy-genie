@@ -63,3 +63,32 @@ def find_limits(message: str) -> tuple[list[str], str | None]:
         if found:
             diet = "veg" if found.group(1) == "vegetarian" else found.group(1)
     return allergens, diet
+
+
+# ---------- a spending limit ("under 300", "300 ke andar", "budget 400") ----------
+
+_AMOUNT = r"(?:(?:rs\.?|inr|₹)\s*)?(\d[\d,]*)"
+_NOT_MONEY = r"(?![\d,])(?!\s*(?:min|mins|minutes?|hours?|km|kms|stars?|rating|am|pm)\b)"
+_LIMIT_PATTERNS = [
+    rf"\b(?:under|below|within|less than|not more than|no more than|at most|max|maximum|up ?to)\s+{_AMOUNT}{_NOT_MONEY}",
+    rf"\bbudget\s*(?:is|of|:|=|hai)?\s*{_AMOUNT}{_NOT_MONEY}",
+    rf"{_AMOUNT}\s*(?:rs|rupees|rupaye)?\s*(?:ka budget|ke andar|ke neeche|se kam|tak)\b",
+]
+_NO_LIMIT = re.compile(r"\b(no (spending |budget )?limit|no budget|any price|budget (does not|doesn't) matter|koi budget nahi)\b")
+_SMALLEST_LIMIT = 50  # below this it is a time or a count ("arrives in under 30"), not money
+
+
+def find_spending_limit(message: str) -> int | None:
+    """The limit in rupees the message states, 0 if it removes the limit, None if it says nothing about money."""
+    text = message.lower()
+    if _NO_LIMIT.search(text):
+        return 0
+    found = []
+    for pattern in _LIMIT_PATTERNS:
+        for match in re.finditer(pattern, text):
+            if re.search(r"\b(arriv\w*|deliver\w*|reach\w*)\s+(\w+\s+)?$", text[:match.start()]):
+                continue  # "arrives within 60" is about time
+            amount = int(match.group(1).replace(",", ""))
+            if _SMALLEST_LIMIT <= amount <= 1_000_000:
+                found.append((match.start(), amount))
+    return max(found)[1] if found else None  # the last one said wins

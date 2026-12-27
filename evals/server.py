@@ -1,6 +1,7 @@
 """Starts the real app for the evals, with one addition: model calls are paced.
 
-Nothing in app/ is changed. Only the network layer under app/llm.py waits when needed, so that no more
+It also writes each tool call's arguments to EVAL_TOOL_LOG.
+No file in app/ is changed. Only the network layer under app/llm.py waits when needed, so that no more
 than 11 model calls start in any 60 seconds (the free tier allows 15). Each wait is written to the file
 in EVAL_WAIT_LOG, so run.py can take the waiting out of the latency numbers.
 
@@ -18,8 +19,9 @@ import uvicorn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import llm  # noqa: E402
+from app import genie, llm  # noqa: E402
 from app.main import app  # noqa: E402
+from evals import record  # noqa: E402
 
 MAX_PER_MINUTE = 11
 _started: deque = deque()
@@ -44,6 +46,9 @@ class PacedTransport(httpx.AsyncHTTPTransport):
 
 
 llm.http_client = lambda: httpx.AsyncClient(timeout=llm.TIMEOUT_SECONDS, transport=PacedTransport())
+
+genie.Chat.tool = record.wrap_tool(genie.Chat.tool, os.environ["EVAL_TOOL_LOG"])
+llm.Turn.ask = record.wrap_ask(llm.Turn.ask, os.environ["EVAL_TOOL_LOG"])
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=int(sys.argv[1]))
