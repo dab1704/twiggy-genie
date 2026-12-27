@@ -17,7 +17,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from app import genie_store, llm, past_orders, swaps
 from app import genie_words as words
-from app.choices import label_choices, place_labels, places_to_choose
+from app.choices import label_choices, named_dish_words, place_labels, places_to_choose
 from app.genie_tools import ALLOWED, LABELS, TOOLS, remove_untrusted, seen_dishes, shorten
 from app.limit_words import find_limits, find_spending_limit
 
@@ -392,12 +392,13 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
             return {"error": f"OVER_LIMIT: {quantity} x {dish['name']} is ₹{dish['price'] * quantity}, above the user's limit of ₹{limit}. "
                              "Nothing was added. Choose something within the limit. If nothing fits, tell the user so and add nothing."}
 
-    if name == "add_to_cart" and chat.cart_was_empty and not chat.asked_before and not chat.picked and not done.get("changed"):
+    if name == "add_to_cart" and chat.cart_was_empty and not chat.picked and not done.get("changed"):
         quantity = args.get("quantity") if type(args.get("quantity")) is int else 1
-        places = places_to_choose(chat.message, args.get("dish_id"), quantity, chat.pool, chat.data.get("limit"))
+        places = await other_places(chat, args.get("dish_id"), quantity)
         if places:  # several restaurants have the dish they named: they choose, not the model
             options, chat.data["picks"] = place_labels(places)
             chat.data["offer_quantity"] = quantity
+            chat.data["offered_for"] = chat.message.casefold()
             chat.ask(words.say(chat.lang, "which_place"), options)
             done["asked"] = chat.data["asked"] = True
             return {"ok": "The app asked the user which restaurant they want."}
@@ -431,6 +432,28 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         chat.pool += found
         chat.data["dishes"] = found[:15]
     return short
+
+
+async def other_places(chat: Chat, dish_id: str, quantity: int) -> list[dict]:
+    """The restaurants to choose from, if the user named a dish that several have. Code searches again itself:
+    the model often remembers a dish from an earlier message and skips the search."""
+    known = chat.pool + chat.data.get("dishes", [])
+    chosen = next((d for d in known if d["id"] == dish_id), None)
+    asked_for = named_dish_words(chat.message, chosen["name"]) if chosen else set()
+    offered_for = chat.data.pop("offered_for", None)
+    if not asked_for:
+        return []
+    if offered_for and offered_for != chat.message.casefold() and named_dish_words(offered_for, chosen["name"]) >= asked_for:
+        return []  # they are answering our question about this same dish
+    limit = chat.data.get("limit")
+    query = {"q": " ".join(sorted(asked_for)), "limit": 5, **({"max_price": limit} if limit else {})}
+    try:
+        found = seen_dishes("search_restaurants", shorten("search_restaurants", await chat.tool("search_restaurants", query, show=False)))
+    except ToolFailed:
+        found = []
+    pool = {d["id"]: d for d in [*known, *found]}
+    chat.pool += found
+    return places_to_choose(chat.message, dish_id, quantity, list(pool.values()), limit)
 
 
 async def ask_before_cancelling(chat: Chat, args: dict, done: dict) -> dict:

@@ -29,6 +29,14 @@ def test_no_question_when_there_is_nothing_to_ask(message):
     assert ids(message) == []
 
 
+@pytest.mark.parametrize("message", [
+    "Fruit Custard", "hey, i want fruit custard", "fruit custard near me", "2 fruit custards", "add fruit custard to my cart",
+    "i am hungry and want fruit custard", "fruit custard, no peanuts", "fruit custard, gluten free please", "mujhe fruit custard chahiye",
+])
+def test_everyday_ways_to_name_a_dish_still_ask(message):
+    assert ids(message) == ["D1", "D2"]
+
+
 def test_only_one_place_or_one_affordable_place_needs_no_question():
     assert ids("fruit custard", [B, C]) == []
     assert ids("fruit custard under 200", quantity=2, limit=200) == []
@@ -69,3 +77,27 @@ def test_the_user_can_also_say_the_cheapest(client, model):
     model.script = [use("add_to_cart", dish_id=found["id"], quantity=1), text("Added the cheapest.")]
     assert chat(client, user, "the cheapest one").state == "AWAITING_CONFIRM"  # no second question
     assert len(cart_of(client, user)["items"]) == 1
+
+
+def first_dosa(client, model, user):
+    model.script = [use("search_restaurants", q="masala dosa"), text("I found some.")]
+    chat(client, user, "what do you have")
+    return json.loads(model.requests[-1]["messages"][-1]["content"])["restaurants"][0]["dishes"][0]
+
+
+def test_it_asks_even_when_the_model_skips_the_search(client, model):
+    user = someone_in_chennai(client)
+    dish = first_dosa(client, model, user)
+    model.script = [use("add_to_cart", dish_id=dish["id"], quantity=1), text("Added.")]
+    reply = chat(client, user, "masala dosa")
+    assert len(reply.all("question")[0]["options"]) >= 2 and cart_of(client, user)["items"] == []
+
+
+def test_it_asks_even_after_genie_asked_something_else(client, model):
+    user = someone_in_chennai(client)
+    dish = first_dosa(client, model, user)
+    model.script = [use("ask_user", question="What would you like to eat?", options=["Dosa", "Rice"])]
+    chat(client, user, "i am hungry")
+    model.script = [use("add_to_cart", dish_id=dish["id"], quantity=1), text("Added.")]
+    reply = chat(client, user, "masala dosa")
+    assert len(reply.all("question")[0]["options"]) >= 2 and cart_of(client, user)["items"] == []

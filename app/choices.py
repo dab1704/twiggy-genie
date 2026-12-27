@@ -11,8 +11,12 @@ from app.search_words import FILLER_WORDS
 
 # The user already said how to choose, so there is nothing to ask.
 _TOLD_US_HOW = re.compile(
-    r"\b(cheap\w*|sasta|sabse|lowest|fast\w*|quick\w*|jaldi|best|top|highest|any|anything|whichever|koi bhi|near\w*|closest|surprise|you choose|recommend\w*)\b")
-_SEVERAL_DISHES = re.compile(r",|&|\+|\b(and|aur|with|plus|saath)\b")
+    r"\b(cheap\w*|sasta|sabse|lowest|fast\w*|quick\w*|jaldi|best|top|highest|any|anything|whichever|koi bhi|nearest|closest|surprise|you choose|recommend\w*)\b")
+_BETWEEN_DISHES = re.compile(r"[,.!;&+]|\b(?:and|aur|with|plus|saath)\b")
+# Parts of a message that are not a second dish: "hey, ...", "..., no nuts", "i am hungry and want ...".
+_SMALL_TALK = {"hey", "hello", "please", "pls", "bhai", "yaar", "genie", "thanks", "hungry", "really", "just", "okay", "yes", "yeah",
+               "near", "nearby", "add", "cart", "home", "two", "one", "three", "four", "people", "today", "now", "tonight", "less", "extra", "sugar", "the", "but"}
+_NOT_WANTED = re.compile(r"\b(?:no|without|not|bina)\s+\w+|\b\w+\s+(?:free|allergy|allergic)\b")
 _NOT_A_DISH = FILLER_WORDS | {"spicy", "jain", "veg", "vegetarian", "nonveg", "under", "within", "want", "with", "special", "regular", "large", "small", "fresh"}
 MAX_CHOICES = 4
 
@@ -44,6 +48,29 @@ def label_choices(options: list[str], dishes: list[dict]) -> tuple[list[str], di
     return labels, picks
 
 
+def _one(word: str) -> str:
+    """ "dosas" and "dosa" are the same word here."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def _dish_words(text: str) -> set[str]:
+    return {_one(w) for w in re.findall(r"\w+", text) if len(w) > 2 and not w.isdigit() and w not in _NOT_A_DISH}
+
+
+def named_dish_words(message: str, dish_name: str) -> set[str]:
+    """The words of the message that name this dish. Empty when there is nothing to ask: a vague request, several
+    dishes at once, or the user already said how to choose."""
+    text = message.casefold()
+    if _TOLD_US_HOW.search(text):
+        return set()
+    name = {_one(w): w for w in re.findall(r"\w+", dish_name.casefold())}
+    for part in _BETWEEN_DISHES.split(_NOT_WANTED.sub(" ", text)):
+        words = _dish_words(part) - _SMALL_TALK
+        if words and not words & set(name):  # this part is about something else, maybe a second dish
+            return set()
+    return {name[w] for w in _dish_words(text) if w in name}
+
+
 def places_to_choose(message: str, chosen_id: str, quantity: int, dishes: list[dict], limit: int | None) -> list[dict]:
     """The same dish at different restaurants, cheapest first, when the user should choose. Otherwise an empty list.
 
@@ -51,10 +78,9 @@ def places_to_choose(message: str, chosen_id: str, quantity: int, dishes: list[d
     """
     text = message.casefold()
     chosen = next((d for d in dishes if d["id"] == chosen_id), None)
-    if chosen is None or _TOLD_US_HOW.search(text) or _SEVERAL_DISHES.search(text) or any(d["at"].casefold() in text for d in dishes):
+    if chosen is None or any(d["at"].casefold() in text for d in dishes):
         return []
-    name_words = set(re.findall(r"\w+", chosen["name"].casefold()))
-    asked_for = {w for w in re.findall(r"\w+", text) if len(w) > 2 and w not in _NOT_A_DISH} & name_words
+    asked_for = named_dish_words(message, chosen["name"])
     if not asked_for:  # "something spicy": they did not name a dish, so Genie picks
         return []
     by_place: dict[str, dict] = {}

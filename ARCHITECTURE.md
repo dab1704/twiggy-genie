@@ -186,7 +186,7 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 
 ## What I would do next
 
-1. Run all 40 intents again and fix what still fails. The first run passed 34 of 40. Second run: TODO-SECOND-RUN.
+1. Write many more test sentences. The final run passed 39 of 40, but the 40 intents use only 13 different sentences.
 2. Offer AI app keys through a normal OAuth login, so nobody has to copy a key.
 3. Push order status to the chat over SSE.
 4. Stream replies word by word from the model.

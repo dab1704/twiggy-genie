@@ -119,23 +119,36 @@ It needs `TEST_DATABASE_URL` and a model key. It makes real model calls. Do not 
 
 Reports are saved in `evals/results/`.
 
-| Measure | First run | Second run (all 40, after the fixes) |
-|---|---|---|
-| Intents run | 40 | TODO-SECOND-RUN |
-| Task success | 34 of 40 (85%) | TODO-SECOND-RUN |
-| Constraint violations | 0 | TODO-SECOND-RUN |
-| Said "nothing found" when food existed | 4 | TODO-SECOND-RUN |
-| Average tool calls per intent | 5.03 | TODO-SECOND-RUN |
-| Latency per intent, average / p95 | 16.03 s / 29.83 s | TODO-SECOND-RUN |
-| Cost at paid-tier prices (all 40) | $0.119 (free tier used, so $0 paid) | TODO-SECOND-RUN |
+| Measure | First run | Second run | Final run |
+|---|---|---|---|
+| Intents run | 40 | 40 | 40 |
+| Task success | 34 of 40 (85%) | 39 of 40 (97.5%) | 39 of 40 (97.5%) |
+| Intents with a constraint violation | 0 | 1 (intent 34) | 0 |
+| Said "nothing found" when food existed | 4 | 0 | 0 |
+| Average tool calls per intent | 5.03 | 4.65 | 4.47 |
+| Latency per intent, average / p95 | 16.03 s / 29.83 s | 22.06 s / 44.39 s | 19.26 s / 39.69 s |
+| Latency per message, average / p95 | 8.12 s / 16.4 s | 10.14 s / 22.46 s | 8.75 s / 21.17 s |
+| Cost at paid-tier prices (all 40) | $0.119 | $0.121 | $0.115 |
+
+We used the free tier, so we paid $0. The later runs are not faster than the first one. All runs were on a laptop.
 
 Latency leaves out the waiting that the eval script adds to stay under the free-tier rate limit.
 
 **What failed first, and what we changed**
 
-- **Four intents ("jain food, gluten free").** Genie said no food matched. That was false: those cities have 82 to 133 safe dishes. No safety rule broke, so the violation count alone looked perfect. The likely cause: the search matched the words "gluten" and "free" against dish names. The first run did not record what the model searched for, so this is our reading of the code. Now "X free", "no X" and "without X" filter by allergen data. A check run of seven intents (`after-fix-check`) passed 4. Three jain intents still fail: the search now returns food, but Genie does not always trust or offer it.
+- **Four intents ("jain food, gluten free").** Genie said no food matched. That was false: those cities have 82 to 133 safe dishes. No safety rule broke, so the violation count alone looked perfect. The likely cause: the search matched the words "gluten" and "free" against dish names. The first run did not record what the model searched for, so this is our reading of the code. Now "X free", "no X" and "without X" filter by allergen data. That was not enough: a check run (`after-fix-check`) still failed three jain intents, because the model did not always trust the search result. Now each result clearly says FOUND or NOTHING FOUND, and code checks the reply once: if it denies food that the search returned, the model must answer again. All five jain intents pass in the second and final runs.
 - **One intent (chicken biryani).** Genie asked two questions. Code now allows only one.
 - **One intent (Spice House 7).** Genie said it "doesn't seem to exist", and our judge did not accept that wording. This was a judge mistake. We fixed the judge after the first run. The first run is still reported as 34 of 40.
+
+**What failed in the second run**
+
+- **Intent 34 (dessert under ₹150).** Genie ordered ₹409 of food. The limit was only an instruction to the model. This was a real rule violation, and the preview showed the total, but the limit should have held. Now code enforces it: search is capped at the limit, and adding above it is refused. Only the user can raise it.
+
+**What failed in the final run**
+
+- **Intent 15 (chicken biryani in Delhi).** No open restaurant in the Delhi data has any biryani. Genie said it "isn't available" and offered another dish, which is honest. Our judge did not accept the word "isn't". We fixed the judge after the run, and we still report 39 of 40.
+
+**Changed after the final run.** When several restaurants have the dish you named, code asks which one you want. That question was sometimes skipped, for example when the model did not search again. We fixed it and added tests. We did not run all 40 intents again after this fix.
 
 **What these numbers do not show**
 
@@ -176,7 +189,7 @@ It uses the test database, so do not run it at the same time as the tests or the
 | M3 MCP server | Built | `app/mcp_server.py`, `app/mcp_models.py` |
 | M4 Genie agent | Built | `app/genie.py`, `app/genie_tools.py`, `app/genie_words.py`, `app/llm.py` |
 | M5 Guardrails in code | Built | `app/policy.py`, `app/rules.py`, `app/checkout.py`, `app/genie.py` |
-| M6 Evals | Built. First run: 34 of 40. Second run: TODO-SECOND-RUN | `evals/` |
+| M6 Evals | Built. First run: 34 of 40. Final run: 39 of 40, 0 violations | `evals/` |
 | G1 Streaming and tool trace | Partly. Tool steps and replies are sent as events. Each reply arrives whole, not word by word | `app/routes_chat.py`, `web/src/Order.jsx` |
 | G2 Preference memory from past orders | Built: "my usual" and "repeat my last order". Every dish is checked again, and it still needs a yes | `app/past_orders.py` |
 | G3 Live tracking pushed into the chat (SSE or WebSocket) | **Not built.** The web page asks every 5 seconds instead | `web/src/Orders.jsx` |
