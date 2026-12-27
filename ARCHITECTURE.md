@@ -85,6 +85,8 @@ The status is worked out from the time since `placed_at`. There is no timer or b
 | `chat_sessions` | chat state, pending data, busy time |
 | `chat_messages` | the conversation |
 | `llm_calls` | model, status, tokens, time. No message text |
+| `group_links` | sha256 hash of each shared link code, host, restaurant, expiry, closed time |
+| `group_suggestions` | link, the friend's name, dish, and waiting, added or removed. No diet or allergy is saved |
 
 ## Why the confirmation id lives in code
 
@@ -113,6 +115,10 @@ An AI app can get its own kind of key (an agent token, made on the Profile page)
 5. The AI app calls `place_order` again. The normal `checkout.place_order` runs with the person's ticks and repeats every check.
 
 Website logins and test tokens never enter this path.
+
+## How ordering with friends stays safe
+
+A friend opens a link without logging in (`app/group.py`). The link can only suggest dishes from one restaurant. It cannot read or change the cart, preview or order. Each dish must pass `check_dish` for the friend and for the host. When the host presses Add, the normal `cart.add_item` runs, with every normal check. Then come the normal preview and the normal yes.
 
 ## How Genie decides to ask or act
 
