@@ -15,9 +15,9 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import genie_store, llm, past_orders, swaps
+from app import genie_store, llm, options, past_orders, swaps
 from app import genie_words as words
-from app.choices import label_choices, named_dish_words, place_labels, places_to_choose
+from app.choices import label_choices, place_labels
 from app.genie_tools import ALLOWED, LABELS, TOOLS, remove_untrusted, seen_dishes, shorten
 from app.limit_words import find_limits, find_spending_limit
 
@@ -25,7 +25,7 @@ PROMPT = """You are Genie, the food ordering assistant of Twiggy.
 - Use tools for every fact about food. Never invent dishes, prices or ids.
 - If the user states an allergy or diet, call add_dietary_limits BEFORE searching, and tell them it was saved to their profile (the app shows that message for you). A dislike such as "no onions" is not an allergy: treat it as a normal request.
 - Clear enough request (like "a light jain lunch"): act. Search, add the best match, say what you added.
-- When the user names a dish, search for it first. If several restaurants have it, call add_to_cart with the one you would pick: the app then lets the user choose the restaurant.
+- When the user names a dish, search for it first. Then call add_to_cart with the one you would pick: if there are more, the app shows the user the options first.
 - Exactly one match: act and say so. Two or more equally good matches, or too vague (like "something nice"): call ask_user once.
 - Ask at most ONE question per request. If the user already answered one, choose the best rated fit and say what you chose.
 - Sizes such as Regular or Large never need a question: take Regular, or the plain one.
@@ -86,7 +86,6 @@ class Chat:
         self.picked = ""  # the dish id behind the choice button the user pressed
         self.pool: list[dict] = []  # every dish found while answering this message
         self.usual: dict | None = None  # their most ordered dish, looked up only when the message mentions "usual"
-        self.cart_was_empty = False  # when this message arrived
         self.mcp: Client | None = None
 
     # ---------- talking ----------
@@ -320,6 +319,9 @@ async def run_model(chat: Chat, cart: dict, switch: dict | None) -> dict:
 
         if not reply.get("tool_calls"):
             done["text"] = (reply.get("content") or "").strip()
+            if await show_options(chat, done):  # it wrote about one dish: the user sees the options instead
+                done["text"] = ""
+                return done
             best = done.get("best")  # set only when a search in this message really listed dishes
             offers_one = any(d["name"].casefold() in done["text"].casefold() for d in chat.pool)
             if not best or offers_one or done.get("changed") or not words.says_nothing_found(done["text"]):
@@ -358,11 +360,13 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         return {"error": "The arguments were not a JSON object."}
 
     if name == "ask_user":
+        if await show_options(chat, done):  # real dishes are a better question than "what kind?"
+            return {"ok": "The app showed the user the options."}
         if chat.asked_before:  # one question per request, whatever the model tries
             return {"error": "You already asked one question. Choose the best rated fit, act, and say what you chose."}
-        options = [str(o) for o in args.get("options") or []][:4]
-        options, chat.data["picks"] = label_choices(options, chat.pool + chat.data.get("dishes", []))
-        chat.ask(rupees(str(args.get("question") or words.say(chat.lang, "again"))), options)
+        labels = [str(o) for o in args.get("options") or []][:4]
+        labels, chat.data["picks"] = label_choices(labels, chat.pool + chat.data.get("dishes", []))
+        chat.ask(rupees(str(args.get("question") or words.say(chat.lang, "again"))), labels)
         done["asked"] = True
         chat.data["asked"] = True  # remembered for the next message
         return {"ok": True}
@@ -392,16 +396,10 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
             return {"error": f"OVER_LIMIT: {quantity} x {dish['name']} is ₹{dish['price'] * quantity}, above the user's limit of ₹{limit}. "
                              "Nothing was added. Choose something within the limit. If nothing fits, tell the user so and add nothing."}
 
-    if name == "add_to_cart" and chat.cart_was_empty and not chat.picked and not done.get("changed"):
+    if name == "add_to_cart" and not chat.picked and not done.get("changed"):
         quantity = args.get("quantity") if type(args.get("quantity")) is int else 1
-        places = await other_places(chat, args.get("dish_id"), quantity)
-        if places:  # several restaurants have the dish they named: they choose, not the model
-            options, chat.data["picks"] = place_labels(places)
-            chat.data["offer_quantity"] = quantity
-            chat.data["offered_for"] = chat.message.casefold()
-            chat.ask(words.say(chat.lang, "which_place"), options)
-            done["asked"] = chat.data["asked"] = True
-            return {"ok": "The app asked the user which restaurant they want."}
+        if await show_options(chat, done, quantity):  # they named a food: they choose, not the model
+            return {"ok": "The app showed the user the options. Nothing was added yet."}
 
     find = args.pop("find", "") if name == "get_menu" else ""
     if name == "search_restaurants":
@@ -434,26 +432,41 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
     return short
 
 
-async def other_places(chat: Chat, dish_id: str, quantity: int) -> list[dict]:
-    """The restaurants to choose from, if the user named a dish that several have. Code searches again itself:
-    the model often remembers a dish from an earlier message and skips the search."""
-    known = chat.pool + chat.data.get("dishes", [])
-    chosen = next((d for d in known if d["id"] == dish_id), None)
-    asked_for = named_dish_words(chat.message, chosen["name"]) if chosen else set()
-    offered_for = chat.data.pop("offered_for", None)
-    if not asked_for:
-        return []
-    if offered_for and offered_for != chat.message.casefold() and named_dish_words(offered_for, chosen["name"]) >= asked_for:
-        return []  # they are answering our question about this same dish
+async def show_options(chat: Chat, done: dict, quantity: int | None = None) -> bool:
+    """The user named a food: code searches and lets them choose. False when there is nothing to choose."""
+    if chat.picked or done.get("changed") or done["tracked"]:
+        return False
+    wish = options.wish(chat.message, bool(chat.saved_limits))
+    if wish is None:
+        return False
     limit = chat.data.get("limit")
-    query = {"q": " ".join(sorted(asked_for)), "limit": 5, **({"max_price": limit} if limit else {})}
+    query = {"q": wish["q"], "limit": 20, "sort": "rating"}
+    if limit:
+        query["max_price"] = limit
+    if "max_eta_min" in wish:
+        query["max_eta_min"] = wish["max_eta_min"]
+    quantity = quantity or options.quantity_in(chat.message)
+    question = words.say(chat.lang, "options")
     try:
-        found = seen_dishes("search_restaurants", shorten("search_restaurants", await chat.tool("search_restaurants", query, show=False)))
+        found = await chat.tool("search_restaurants", query, show=False)  # only dishes that are safe for this user
+        choices = options.pick_options(found["restaurants"], wish["names"], quantity, limit)
+        if not choices and not found["restaurants"] and not found["blocked"]:  # nobody near them has it: say so
+            for query["q"], names in wish["instead"]:
+                other = await chat.tool("search_restaurants", query, show=False)
+                choices = options.pick_options(other["restaurants"], names, quantity, limit)
+                if choices:
+                    question = words.say(chat.lang, "options_instead", food=wish["food"] + (f" under ₹{limit}" if limit else ""))
+                    break
     except ToolFailed:
-        found = []
-    pool = {d["id"]: d for d in [*known, *found]}
-    chat.pool += found
-    return places_to_choose(chat.message, dish_id, quantity, list(pool.values()), limit)
+        return False
+    if not choices:  # one match, or it exists but is not safe for them: the model explains
+        return False
+    labels, chat.data["picks"] = place_labels(choices)
+    chat.data["dishes"] = choices  # so "the second one" also works
+    chat.data["offer_quantity"] = quantity
+    chat.ask(question, labels)
+    done["asked"] = chat.data["asked"] = True
+    return True
 
 
 async def ask_before_cancelling(chat: Chat, args: dict, done: dict) -> dict:
@@ -593,7 +606,6 @@ async def answer(chat: Chat) -> None:
         chat.saved_limits = [f"allergy to {a}" for a in allergens] + ([f"{diet} diet"] if diet else [])
 
     cart = await chat.tool("view_cart", {}, show=False)
-    chat.cart_was_empty = not cart["items"]
     waiting = chat.state == "AWAITING_CONFIRM" and "confirm" in chat.data
     switch = chat.data.pop("switch", None)  # only the very next message can answer it
     cancel_id = chat.data.pop("cancel", None)  # the same: a later "yes" can never cancel an order

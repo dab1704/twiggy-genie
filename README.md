@@ -148,7 +148,7 @@ Latency leaves out the waiting that the eval script adds to stay under the free-
 
 - **Intent 15 (chicken biryani in Delhi).** No open restaurant in the Delhi data has any biryani. Genie said it "isn't available" and offered another dish, which is honest. Our judge did not accept the word "isn't". We fixed the judge after the run, and we still report 39 of 40.
 
-**Changed after the final run.** When several restaurants have the dish you named, code asks which one you want. That question was sometimes skipped, for example when the model did not search again. We fixed it and added tests. After that we also added word by word replies and live order tracking. We did not run all 40 intents again after these changes.
+**Changed after the final run.** When you name a food ("biryani", "something sweet"), code now always shows up to four options before anything is added, unless you say how to choose ("the cheapest"). If your city does not have it, Genie says so and shows options instead (`app/options.py`). We also added word by word replies, live order tracking and a delivery time that counts down. We did not run all 40 intents again after these changes.
 
 **What these numbers do not show**
 

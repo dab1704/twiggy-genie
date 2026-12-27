@@ -123,7 +123,7 @@ The model is told:
 
 Code enforces the "one": after a question, the model is not offered `ask_user` again until the request is over (the cart changes, a preview is due, you say yes or no, or Genie's reply asks nothing).
 
-Choices show the price and delivery time, added by code from dishes it has seen (`app/choices.py`).
+Choices show the price and delivery time, added by code from dishes it has seen (`app/choices.py`). When the message names a food, code decides that the user must choose: it searches and shows up to four options, whatever the model tried to do (`app/options.py`).
 
 For a swap, code first reads the menu of the restaurant already in the cart and gives the model the dishes that fit (`app/swaps.py`). "Less spicy" means a lower spice level. "Only one" sets the quantity to 1.
 
