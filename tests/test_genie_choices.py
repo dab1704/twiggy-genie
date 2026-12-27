@@ -161,7 +161,47 @@ def test_left_out_dishes_cannot_be_read_as_the_listed_ones(client, model):
     result = tool_result(model)
     assert result["note"] == ("Some other dishes were left out because they break this user's rules. "
                               "They are not in this list.")
-    assert result["blocked"]["why_left_out"].startswith("About left-out dishes only: ")
+    assert list(result["blocked"]) == ["left_out_dish_count"]
+    assert result["result"].startswith("FOUND") and result["best_rated"]["id"]
+
+
+DENIAL = "Sorry, we don't have any dishes that satisfy both Jain and gluten-free requirements."
+
+
+def test_a_false_nothing_found_is_corrected_once(client, model):
+    user = new_user(client, diet="jain", allergens=["gluten"])
+    model.script = [use("search_restaurants", q="jain gluten free"), text(DENIAL), text("I found Millet Khichdi.")]
+    assert chat(client, user, "jain food, gluten free").all("text")[-1]["text"] == "I found Millet Khichdi."
+
+
+def test_a_repeated_denial_is_replaced_by_a_real_offer(client, model):
+    user = new_user(client, diet="jain", allergens=["gluten"])
+    model.script = [use("search_restaurants", q="jain gluten free"), text(DENIAL), text(DENIAL)]
+    reply = chat(client, user, "jain food, gluten free").all("text")[-1]["text"]
+    assert "Shall I add it?" in reply and "don't have" not in reply
+    assert cart_of(client, user)["items"] == []
+
+
+def test_an_honest_no_with_a_real_alternative_is_left_alone(client, model):
+    user = new_user(client, diet="jain", allergens=["gluten"])
+    model.script = [use("search_restaurants", q="jain gluten free"), text("placeholder")]
+    chat(client, user, "jain food, gluten free")
+    name = tool_result(model)["best_rated"]["name"]
+    honest = f"No Chinese dishes fit you, but {name} does. Want it?"
+    model.script = [use("search_restaurants", q="jain gluten free"), text(honest)]
+    assert chat(client, user, "chinese food then").all("text")[-1]["text"] == honest
+
+
+def test_an_honest_nothing_found_is_left_alone(client, model):
+    model.script = [use("search_restaurants", q="zzzz"), text("Sorry, I couldn't find any dishes like that.")]
+    assert "couldn't find" in chat(client, new_user(client), "zzzz").all("text")[-1]["text"]
+
+
+@pytest.mark.parametrize("q", ["light jain lunch", "vegetarian dinner", "spicy dish"])
+def test_meal_words_do_not_hide_food(client, model, q):
+    model.script = [use("search_restaurants", q=q), text("Here.")]
+    chat(client, new_user(client), "x")
+    assert tool_result(model)["result"].startswith("FOUND")
 
 
 def question(words="Which one?"):

@@ -15,7 +15,7 @@ import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
-from app import genie_store, llm, swaps
+from app import genie_store, llm, past_orders, swaps
 from app import genie_words as words
 from app.choices import label_choices
 from app.genie_tools import ALLOWED, LABELS, TOOLS, remove_untrusted, seen_dishes, shorten
@@ -35,6 +35,9 @@ PROMPT = """You are Genie, the food ordering assistant of Twiggy.
 - You cannot place orders. When the user wants to order, call preview_order. The app asks them and places it after their yes.
 - Never say a dish is safe, or an order is placed, unless a tool result says so.
 - If what the user asked for is not listed and "blocked" or "note" explains why, tell them the reason and offer a safe alternative.
+- If a search result says FOUND, never say nothing was found. For a clear request use best_rated, unless the user asked for the cheapest, fastest or spiciest.
+- When you add a dish, give one short reason from the data: spice, price, minutes or rating. Never call it delicious.
+- If you offer a different kind of food than the user asked for, say so.
 - Never remove dishes unless the user asked.
 - If a restaurant or dish the user named does not exist, say so and offer close matches. Never substitute silently.
 - Reply in the user's language (English or Hinglish), in 1 to 3 short sentences. Do not ask "anything else?".
@@ -81,6 +84,7 @@ class Chat:
         self.swap_note = ""  # what the cart's restaurant offers for a swap
         self.picked = ""  # the dish id behind the choice button the user pressed
         self.pool: list[dict] = []  # every dish found while answering this message
+        self.usual: dict | None = None  # their most ordered dish, looked up only when the message mentions "usual"
         self.mcp: Client | None = None
 
     # ---------- talking ----------
@@ -226,6 +230,8 @@ def system_message(chat: Chat, cart: dict, switch: dict | None) -> dict:
     now = [f"Cart now: {json.dumps(shorten('view_cart', cart), ensure_ascii=False)}"]
     if chat.data.get("dishes"):
         now.append(f"Dishes found earlier: {json.dumps(chat.data['dishes'], ensure_ascii=False)}")
+    if chat.usual:
+        now.append(f"The user's usual dish, from their past orders: {json.dumps(chat.usual, ensure_ascii=False)}. Check it again before adding it.")
     if chat.data.get("order_id"):
         now.append(f"Latest order_id: {chat.data['order_id']}")
     if chat.saved_limits:
@@ -312,7 +318,20 @@ async def run_model(chat: Chat, cart: dict, switch: dict | None) -> dict:
 
         if not reply.get("tool_calls"):
             done["text"] = (reply.get("content") or "").strip()
-            return done
+            best = done.get("best")  # set only when a search in this message really listed dishes
+            offers_one = any(d["name"].casefold() in done["text"].casefold() for d in chat.pool)
+            if not best or offers_one or done.get("changed") or not words.says_nothing_found(done["text"]):
+                return done
+            if done.get("corrected"):  # still denying it: code answers with a real dish, as an offer
+                done["text"] = words.say(chat.lang, "found_some", name=best["name"], place=best["restaurant"], price=best["price"])
+                return done
+            done["corrected"] = True
+            messages += [reply, {"role": "user", "content": (
+                f"App check: your search DID list dishes that fit this user. Best rated: {best['name']} ({best['id']}) at "
+                f"{best['restaurant']}, ₹{best['price']}. If it fits the request, add it and say so. If the user named a "
+                "food that is not listed, say that food is missing and offer this one."
+            )}]
+            continue
 
         messages.append(reply)
         for call in reply["tool_calls"]:
@@ -352,7 +371,10 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
 
     if name == "add_dietary_limits":
         try:
-            return await save_limits(chat, args)
+            saved = await save_limits(chat, args)
+            if not saved["added_allergens"] and not saved["diet_changed"]:
+                return {"ok": "Already on the profile. Nothing new was saved, so do not say it was. Now search."}
+            return saved
         except ToolFailed as error:
             return {"error": f"{error.code}: {error.message}"}
 
@@ -375,6 +397,8 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         return {"error": f"{error.code}: {error.message}"}
 
     short = shorten(name, result, str(find))
+    done["best"] = short.get("best_rated") or done.get("best")
+    done["changed"] = done.get("changed") or name in ("add_to_cart", "update_cart_item", "swap_dish")
     done["checked_food"] = True
     done["tracked"] = done["tracked"] or name == "track_order"
     found = seen_dishes(name, short)
@@ -454,6 +478,38 @@ async def set_to_one(chat: Chat, line: dict) -> None:
     chat.state = chat.resting_state(cart)
     await preview(chat)
 
+
+async def order_from_memory(chat: Chat, cart: dict, which: str) -> None:
+    """"my usual" or "repeat my last order": code adds it with the normal checks, then shows the normal preview."""
+    if cart["items"]:  # never mix it into, or throw away, what is already there
+        chat.say(words.say(chat.lang, "cart_not_empty"))
+        return
+    dishes = await past_orders.remember(chat.user_id, which)
+    if not dishes:
+        chat.say(words.say(chat.lang, "no_past_orders"))
+        return
+    added, notes = [], []
+    for dish in dishes:
+        try:
+            result = await chat.tool("add_to_cart", {"dish_id": dish["dish_id"], "quantity": dish["quantity"]})
+        except ToolFailed as error:  # closed today, or it no longer fits their diet or allergies
+            notes.append(words.say(chat.lang, "left_out", name=dish["name"], why=error.message))
+            continue
+        added.append(dish)
+        price = next((i["unit_price"] for i in result["items"] if i["dish_id"] == dish["dish_id"]), dish["price"])
+        if price != dish["price"]:
+            notes.append(words.say(chat.lang, "new_price", name=dish["name"], old=dish["price"], new=price))
+    if added:
+        first = "repeat_found" if which == "repeat" else "usual_once" if added[0]["times"] == 1 else "usual_found"
+        notes.insert(0, words.say(chat.lang, first, name=added[0]["name"], times=added[0]["times"]))
+    chat.say("\n".join(notes))
+    after = await chat.tool("view_cart", {}, show=False)
+    chat.emit("cart", after)
+    chat.state = chat.resting_state(after)
+    if added:
+        await preview(chat)
+
+
 async def answer(chat: Chat) -> None:
     limit = find_spending_limit(chat.message)
     if limit:
@@ -504,7 +560,12 @@ async def answer(chat: Chat) -> None:
         chat.ask(words.say(chat.lang, "which_dish", count=words.only_a_quantity(chat.message)), [])
     elif len(cart["items"]) == 1 and words.just_one(chat.message):
         await set_to_one(chat, cart["items"][0])
+    elif which := past_orders.wants(chat.message):
+        await order_from_memory(chat, cart, which)
     else:
+        if "usual" in chat.message.lower():  # for example "my usual but less spicy": the model needs to know the dish
+            dishes = await past_orders.remember(chat.user_id, "usual")
+            chat.usual = {k: dishes[0][k] for k in ("dish_id", "name")} if dishes else None
         await agent(chat, cart, waiting, switch)
 
 

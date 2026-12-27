@@ -178,7 +178,7 @@ It uses the test database, so do not run it at the same time as the tests or the
 | M5 Guardrails in code | Built | `app/policy.py`, `app/rules.py`, `app/checkout.py`, `app/genie.py` |
 | M6 Evals | Built. First run: 34 of 40. Second run: TODO-SECOND-RUN | `evals/` |
 | G1 Streaming and tool trace | Partly. Tool steps and replies are sent as events. Each reply arrives whole, not word by word | `app/routes_chat.py`, `web/src/Order.jsx` |
-| G2 Preference memory from past orders | **Not built** | |
+| G2 Preference memory from past orders | Built: "my usual" and "repeat my last order". Every dish is checked again, and it still needs a yes | `app/past_orders.py` |
 | G3 Live tracking pushed into the chat (SSE or WebSocket) | **Not built.** The web page asks every 5 seconds instead | `web/src/Orders.jsx` |
 | Bonus: voice in and out | Built, using the browser's own speech features. Only in browsers that have them | `web/src/voice.js` |
 | Bonus: Hinglish | Built. The model is told to reply in the user's language. Sentences written by code exist in English and Hinglish | `app/genie.py`, `app/genie_words.py` |

@@ -4,7 +4,8 @@ import re
 from app.limit_words import DISH_WORDS
 from app.rules import ALLERGEN_WORDS
 
-FILLER_WORDS = {"food", "something", "please", "order", "some"}
+FILLER_WORDS = {"food", "something", "please", "order", "some",
+                "lunch", "dinner", "breakfast", "meal", "light", "dish", "dishes"}
 SPICY_MIN = 3  # "spicy" means spice level 3 or more
 
 

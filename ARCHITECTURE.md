@@ -176,6 +176,7 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 | Untracked allergy (such as fish) blocks everything | No false promise | That user cannot order |
 | Unsafe dishes are counted, not listed | The user learns why nothing showed | Extra code in search |
 | Status from the clock | Survives restarts | It is a simulation |
+| "My usual" is worked out by code from past orders | No AI call, and the dish goes through every normal check again | Only knows what was ordered, not why |
 | Simple word lists for yes, no and allergies | Predictable and testable | Misses unusual phrasing |
 | Plain HTTP to models, no agent framework | Every step is visible | We wrote the loop and fallback ourselves |
 | Only AI app keys need approval on the website | Test tokens and old clients keep working | A normal token given to an AI app skips it |
@@ -188,5 +189,4 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 2. Offer AI app keys through a normal OAuth login, so nobody has to copy a key.
 3. Push order status to the chat over SSE.
 4. Stream replies word by word from the model.
-5. Remember past orders, so "my usual" works.
 6. Move rate limits to the database and add migrations.

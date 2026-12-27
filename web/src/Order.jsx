@@ -163,7 +163,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
           {empty && (
             <div className="hello">
               <h1><Focus text="What are you hungry for?" /></h1>
-              <div className="ideas">{IDEAS.map((i) => <button key={i} onClick={() => send(i)}>{i}<ArrowUpRight size={20} aria-hidden="true" /></button>)}</div>
+              <div className="ideas">{(ordersCount > 0 ? ["My usual", ...IDEAS] : IDEAS).map((i) => <button key={i} onClick={() => send(i)}>{i}<ArrowUpRight size={20} aria-hidden="true" /></button>)}</div>
             </div>
           )}
           {turns.map((turn, t) => (

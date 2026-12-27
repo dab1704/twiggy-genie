@@ -7,7 +7,7 @@ import re
 YES = {
     "yes", "y", "yes please", "yeah", "yep", "confirm", "yes confirm", "confirm order", "confirm it",
     "ok order it", "okay order it", "ok order", "yes order it", "order it", "place order", "place the order",
-    "yes place the order", "go ahead", "yes go ahead",
+    "yes place the order", "yes order it please", "perfect order it", "go for it", "haan bhai order kar do", "go ahead", "yes go ahead",
     "sure", "yup", "yes do it", "haan", "han", "haa", "haan ji", "ji haan", "haan bhai", "haan karo", "haan kar do", "haan order kar do", "order kar do",
     "kar do order", "हाँ", "हां", "जी हाँ",
 }
@@ -86,8 +86,21 @@ def claims_safe(text: str) -> bool:
     return bool(re.search(r"\b(is|are) (completely |totally )?safe\b|\bsafe (for you|to eat)\b", text.lower()))
 
 
+_SAYS_NOTHING = re.compile(
+    r"\b(?:no|(?:don't|do not) have any|(?:couldn't|could not|cannot|can't) find any)\b[^.?!]{0,60}"
+    r"\b(?:restaurants?|dish(?:es)?|options?|match(?:es)?|items?)\b"
+    r"|\b(?:is|are) not (?:jain|veg|vegetarian|gluten)|\bdo(?:es)? not (?:meet|match|satisfy|fit)"
+    r"|\bnothing (?:matches|found|available)|\bkuch nahi mila|\bnahi mil|\bavailable nahi", re.IGNORECASE)
+
+
+def says_nothing_found(text: str) -> bool:
+    return bool(_SAYS_NOTHING.search(text.replace("’", "'")))
+
+
 SENTENCES = {
     "en": {
+        "found_some": "If you wanted one exact dish, I could not find it. This one does fit your diet and "
+                      "allergies: {name} from {place}, ₹{price}. Shall I add it?",
         "which_dish": "Your cart is empty. Which dish would you like {count} of?",
         "saved": "I saved this to your profile: {what}. You can change it only on the profile page.",
         "not_saved": "I could not save your allergy or diet, so I have not done anything else. {why}",
@@ -101,6 +114,13 @@ SENTENCES = {
         "cancel_sure": "Cancel order #{id} from {restaurant}?",
         "cancelled": "Order #{id} is cancelled.",
         "kept": "Okay, order #{id} stays as it is.",
+        "cart_not_empty": "Your ticket already has food on it. Finish that order or clear it first, then ask me again.",
+        "no_past_orders": "You have not ordered anything yet, so I do not know your usual. What would you like today?",
+        "usual_found": "Your usual is {name}: it is in {times} of your past orders. I checked it again for today.",
+        "usual_once": "You ordered {name} before, so I picked it again. I checked it again for today.",
+        "repeat_found": "Same as your last order. I checked it again for today.",
+        "left_out": "I left out {name}. {why}",
+        "new_price": "{name} was ₹{old} last time. Today it is ₹{new}.",
         "clear_cart": "Your cart has dishes from another restaurant. Should I clear it and add the new dish instead?",
         "llm_down": "Sorry, I cannot reach my AI model right now. Your cart is safe. Please try again in a minute.",
         "not_done": "I could not finish that. Your cart is safe. Please try saying it more simply.",
@@ -110,6 +130,8 @@ SENTENCES = {
         "place_failed": "I could not reach the ordering system. Say yes again: it will not create a second order.",
     },
     "hi": {
+        "found_some": "Agar aapko koi khaas dish chahiye thi, woh nahi mili. Yeh aapki diet aur allergy ke "
+                      "hisaab se hai: {place} se {name}, ₹{price}. Cart mein daal doon?",
         "which_dish": "Aapka cart khaali hai. Kaunsi dish {count} chahiye?",
         "saved": "Maine aapke profile mein save kar diya: {what}. Ise sirf profile page par badal sakte hain.",
         "not_saved": "Aapki allergy ya diet save nahi ho payi, isliye maine aur kuch nahi kiya. {why}",
@@ -123,6 +145,13 @@ SENTENCES = {
         "cancel_sure": "{restaurant} ka order #{id} cancel kar doon?",
         "cancelled": "Order #{id} cancel ho gaya.",
         "kept": "Theek hai, order #{id} waisa hi hai.",
+        "cart_not_empty": "Aapke ticket par pehle se khaana hai. Pehle woh order kijiye ya hata dijiye, phir mujhse kahiye.",
+        "no_past_orders": "Aapne abhi tak kuch order nahi kiya, isliye mujhe aapka usual nahi pata. Aaj kya chahiye?",
+        "usual_found": "Aapka usual hai {name}: aapke {times} purane order mein hai. Maine aaj ke liye phir se check kiya.",
+        "usual_once": "Aapne pehle {name} mangaya tha, isliye wahi chuna. Maine aaj ke liye phir se check kiya.",
+        "repeat_found": "Wahi jo pichli baar tha. Maine aaj ke liye phir se check kiya.",
+        "left_out": "{name} nahi daala. {why}",
+        "new_price": "{name} pichli baar ₹{old} ka tha. Aaj ₹{new} hai.",
         "clear_cart": "Cart mein doosre restaurant ki dishes hain. Cart khaali karke nayi dish daal doon?",
         "llm_down": "Maaf kijiye, abhi AI model se baat nahi ho pa rahi. Aapka cart safe hai. Thodi der mein try karein.",
         "not_done": "Main yeh poora nahi kar paaya. Aapka cart safe hai. Thoda simple bolkar try karein.",

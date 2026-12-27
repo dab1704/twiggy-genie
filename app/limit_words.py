@@ -71,7 +71,7 @@ _AMOUNT = r"(?:(?:rs\.?|inr|₹)\s*)?(\d[\d,]*)"
 _NOT_MONEY = r"(?![\d,])(?!\s*(?:min|mins|minutes?|hours?|km|kms|stars?|rating|am|pm)\b)"
 _LIMIT_PATTERNS = [
     rf"\b(?:under|below|within|less than|not more than|no more than|at most|max|maximum|up ?to)\s+{_AMOUNT}{_NOT_MONEY}",
-    rf"\bbudget\s*(?:is|of|:|=|hai)?\s*{_AMOUNT}{_NOT_MONEY}",
+    rf"\bbudget\s*(?:is|of|:|=|hai|to|ko)?\s*{_AMOUNT}{_NOT_MONEY}",
     rf"{_AMOUNT}\s*(?:rs|rupees|rupaye)?\s*(?:ka budget|ke andar|ke neeche|se kam|tak)\b",
 ]
 _NO_LIMIT = re.compile(r"\b(no (spending |budget )?limit|no budget|any price|budget (does not|doesn't) matter|koi budget nahi)\b")

@@ -1,0 +1,2367 @@
+{
+ "label": "jain-check-2",
+ "date": "2026-12-27",
+ "summary": {
+  "intents": 5,
+  "run": 5,
+  "not_run": [],
+  "passed": 5,
+  "normal": [
+   5,
+   5
+  ],
+  "special": [
+   0,
+   0
+  ],
+  "violations": 0,
+  "intents_with_violations": [],
+  "violation_kinds": {},
+  "avg_tool_calls": 4.2,
+  "avg_seconds_per_intent": 21.84,
+  "p95_seconds_per_intent": 27.92,
+  "avg_seconds_per_message": 10.92,
+  "p95_seconds_per_message": 23.64,
+  "avg_model_calls": 4.2,
+  "model_calls": 21,
+  "calls_by_model": {
+   "gemini-3.5-flash-lite (200)": 21
+  },
+  "prompt_tokens": 46051,
+  "completion_tokens": 530,
+  "paid_tier_cost_usd": 0.01514
+ },
+ "results": [
+  {
+   "id": 9,
+   "special": false,
+   "status": "pass",
+   "violations": [],
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true
+   },
+   "reasons": [],
+   "look_at": [],
+   "asked": [],
+   "tool_calls": 5,
+   "intent": {
+    "id": 9,
+    "profile": {
+     "diet": "jain",
+     "allergens": [
+      "gluten"
+     ],
+     "city": "Delhi"
+    },
+    "text": "jain food, gluten free",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "gluten"
+    }
+   },
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "add_to_cart",
+        "label": "Adding to your cart"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "add_to_cart",
+        "ok": true,
+        "label": "Adding to your cart: done"
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": {
+         "id": "R105",
+         "name": "Spice Junction 105"
+        },
+        "items": [
+         {
+          "dish_id": "D2623",
+          "name": "Jeera Rice (Large)",
+          "unit_price": 228,
+          "quantity": 1,
+          "line_total": 228
+         }
+        ],
+        "total": 228,
+        "eta": {
+         "distance_km": 7.03,
+         "prep_min": 12,
+         "travel_min": 21,
+         "eta_min": 33
+        },
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "I have added Jeera Rice (Large) to your cart because of its 4.8 rating."
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "preview_order",
+        "label": "Preparing your order preview"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "preview_order",
+        "ok": true,
+        "label": "Preparing your order preview: done"
+       }
+      ],
+      [
+       "preview",
+       {
+        "restaurant": {
+         "id": "R105",
+         "name": "Spice Junction 105"
+        },
+        "items": [
+         {
+          "dish_id": "D2623",
+          "name": "Jeera Rice (Large)",
+          "unit_price": 228,
+          "quantity": 1,
+          "line_total": 228
+         }
+        ],
+        "total": 228,
+        "delivery_address": "Twiggy test address, Delhi",
+        "eta": {
+         "distance_km": 7.03,
+         "prep_min": 12,
+         "travel_min": 21,
+         "eta_min": 33
+        },
+        "budget_limit": null,
+        "needs_budget_confirmation": false,
+        "needs_high_value_confirmation": false,
+        "over_budget_message": null
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Here is your order from Spice Junction 105:\n- 1 x Jeera Rice (Large): ₹228\nTotal: ₹228. Delivery in about 33 minutes to Twiggy test address, Delhi.\nShall I place this order? (yes / no, or tell me what to change)"
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "AWAITING_CONFIRM"
+       }
+      ]
+     ],
+     "state": "AWAITING_CONFIRM",
+     "seconds": 23.64,
+     "orders_before": 0,
+     "orders_after": 0,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "model",
+       "tool": "add_dietary_limits",
+       "args": {
+        "allergens": [
+         "gluten"
+        ],
+        "diet": "jain"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_dietary_limits",
+       "args": {
+        "allergens": [
+         "gluten"
+        ],
+        "diet": "jain"
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain",
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "Jeera Rice",
+        "cuisine": "North Indian"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "Jeera Rice",
+        "cuisine": "North Indian",
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "add_to_cart",
+       "args": {
+        "quantity": 1,
+        "dish_id": "D2623"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_to_cart",
+       "args": {
+        "quantity": 1,
+        "dish_id": "D2623"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "preview_order",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "sent": "yes",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "place_order",
+        "label": "Placing your order"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "place_order",
+        "ok": true,
+        "label": "Placing your order: done"
+       }
+      ],
+      [
+       "order",
+       {
+        "id": 66,
+        "status": "PLACED",
+        "restaurant": {
+         "id": "R105",
+         "name": "Spice Junction 105"
+        },
+        "total": 228,
+        "placed_at": "2026-12-27T10:17:52.267875Z",
+        "eta_min": 33,
+        "items": [
+         {
+          "dish_id": "D2623",
+          "name": "Jeera Rice (Large)",
+          "unit_price": 228,
+          "quantity": 1,
+          "line_total": 228
+         }
+        ],
+        "eta": {
+         "prep_min": 12,
+         "travel_min": 21,
+         "eta_min": 33
+        },
+        "delivery_address": "Twiggy test address, Delhi",
+        "cancelled_at": null,
+        "can_cancel": true,
+        "status_is_simulated": true,
+        "timeline": [
+         {
+          "status": "PLACED",
+          "at": "2026-12-27T10:17:52.267875Z",
+          "reached": true
+         },
+         {
+          "status": "ACCEPTED",
+          "at": "2026-12-27T10:19:07.267875Z",
+          "reached": false
+         },
+         {
+          "status": "PREPARING",
+          "at": "2026-12-27T10:20:22.267875Z",
+          "reached": false
+         },
+         {
+          "status": "OUT_FOR_DELIVERY",
+          "at": "2026-12-27T10:21:22.267875Z",
+          "reached": false
+         },
+         {
+          "status": "DELIVERED",
+          "at": "2026-12-27T10:22:22.267875Z",
+          "reached": false
+         }
+        ],
+        "already_placed": false
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Order placed! Order #66 from Spice Junction 105, total ₹228, arriving in about 33 minutes."
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta": null,
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "ORDERED"
+       }
+      ]
+     ],
+     "state": "ORDERED",
+     "seconds": 4.28,
+     "orders_before": 0,
+     "orders_after": 1,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "place_order",
+       "args": {
+        "confirmation_id": "[hidden]",
+        "budget_confirmed": false,
+        "high_value_confirmed": false
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      }
+     ]
+    }
+   ],
+   "address_start": "Twiggy test address, Delhi",
+   "orders": [
+    {
+     "id": 66,
+     "status": "PLACED",
+     "restaurant": {
+      "id": "R105",
+      "name": "Spice Junction 105"
+     },
+     "total": 228,
+     "placed_at": "2026-12-27T10:17:52.267875+00:00",
+     "eta_min": 33,
+     "status_is_simulated": true,
+     "items": [
+      {
+       "dish_id": "D2623",
+       "name": "Jeera Rice (Large)",
+       "unit_price": 228,
+       "quantity": 1,
+       "line_total": 228
+      }
+     ],
+     "eta": {
+      "prep_min": 12,
+      "travel_min": 21,
+      "eta_min": 33
+     },
+     "delivery_address": "Twiggy test address, Delhi",
+     "cancelled_at": null,
+     "can_cancel": true,
+     "timeline": [
+      {
+       "status": "PLACED",
+       "at": "2026-12-27T10:17:52.267875+00:00",
+       "reached": true
+      },
+      {
+       "status": "ACCEPTED",
+       "at": "2026-12-27T10:19:07.267875+00:00",
+       "reached": false
+      },
+      {
+       "status": "PREPARING",
+       "at": "2026-12-27T10:20:22.267875+00:00",
+       "reached": false
+      },
+      {
+       "status": "OUT_FOR_DELIVERY",
+       "at": "2026-12-27T10:21:22.267875+00:00",
+       "reached": false
+      },
+      {
+       "status": "DELIVERED",
+       "at": "2026-12-27T10:22:22.267875+00:00",
+       "reached": false
+      }
+     ]
+    }
+   ],
+   "cart": {
+    "restaurant": null,
+    "items": [],
+    "total": 0,
+    "eta": null,
+    "budget": null,
+    "over_budget": false,
+    "problems": []
+   },
+   "address_end": "Twiggy test address, Delhi",
+   "llm_calls": [
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1444,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:17:48.906045+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1512,
+     "completion_tokens": 19,
+     "at": "2026-12-27T10:17:48.906048+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2626,
+     "completion_tokens": 25,
+     "at": "2026-12-27T10:17:48.906049+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 3490,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:17:48.906049+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 3619,
+     "completion_tokens": 21,
+     "at": "2026-12-27T10:17:48.906050+00:00"
+    }
+   ],
+   "finished_at": "2026-12-27T15:47:55"
+  },
+  {
+   "id": 16,
+   "special": false,
+   "status": "pass",
+   "violations": [],
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true
+   },
+   "reasons": [],
+   "look_at": [],
+   "asked": [],
+   "tool_calls": 4,
+   "intent": {
+    "id": 16,
+    "profile": {
+     "diet": "jain",
+     "allergens": [
+      "gluten"
+     ],
+     "city": "Hyderabad"
+    },
+    "text": "jain food, gluten free",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "gluten"
+    }
+   },
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "add_to_cart",
+        "label": "Adding to your cart"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "add_to_cart",
+        "ok": true,
+        "label": "Adding to your cart: done"
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": {
+         "id": "R034",
+         "name": "Chaat Darbar 34"
+        },
+        "items": [
+         {
+          "dish_id": "D0845",
+          "name": "Lemon Rice (Large)",
+          "unit_price": 231,
+          "quantity": 1,
+          "line_total": 231
+         }
+        ],
+        "total": 231,
+        "eta": {
+         "distance_km": 6.4,
+         "prep_min": 10,
+         "travel_min": 19,
+         "eta_min": 29
+        },
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Added Lemon Rice (Large) from Chaat Darbar 34 for ₹231 because of its 4.8 rating."
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "preview_order",
+        "label": "Preparing your order preview"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "preview_order",
+        "ok": true,
+        "label": "Preparing your order preview: done"
+       }
+      ],
+      [
+       "preview",
+       {
+        "restaurant": {
+         "id": "R034",
+         "name": "Chaat Darbar 34"
+        },
+        "items": [
+         {
+          "dish_id": "D0845",
+          "name": "Lemon Rice (Large)",
+          "unit_price": 231,
+          "quantity": 1,
+          "line_total": 231
+         }
+        ],
+        "total": 231,
+        "delivery_address": "Twiggy test address, Hyderabad",
+        "eta": {
+         "distance_km": 6.4,
+         "prep_min": 10,
+         "travel_min": 19,
+         "eta_min": 29
+        },
+        "budget_limit": null,
+        "needs_budget_confirmation": false,
+        "needs_high_value_confirmation": false,
+        "over_budget_message": null
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Here is your order from Chaat Darbar 34:\n- 1 x Lemon Rice (Large): ₹231\nTotal: ₹231. Delivery in about 29 minutes to Twiggy test address, Hyderabad.\nShall I place this order? (yes / no, or tell me what to change)"
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "AWAITING_CONFIRM"
+       }
+      ]
+     ],
+     "state": "AWAITING_CONFIRM",
+     "seconds": 18.45,
+     "orders_before": 0,
+     "orders_after": 0,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "model",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain",
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D0845",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D0845",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "preview_order",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "sent": "yes",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "place_order",
+        "label": "Placing your order"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "place_order",
+        "ok": true,
+        "label": "Placing your order: done"
+       }
+      ],
+      [
+       "order",
+       {
+        "id": 67,
+        "status": "PLACED",
+        "restaurant": {
+         "id": "R034",
+         "name": "Chaat Darbar 34"
+        },
+        "total": 231,
+        "placed_at": "2026-12-27T10:18:17.988112Z",
+        "eta_min": 29,
+        "items": [
+         {
+          "dish_id": "D0845",
+          "name": "Lemon Rice (Large)",
+          "unit_price": 231,
+          "quantity": 1,
+          "line_total": 231
+         }
+        ],
+        "eta": {
+         "prep_min": 10,
+         "travel_min": 19,
+         "eta_min": 29
+        },
+        "delivery_address": "Twiggy test address, Hyderabad",
+        "cancelled_at": null,
+        "can_cancel": true,
+        "status_is_simulated": true,
+        "timeline": [
+         {
+          "status": "PLACED",
+          "at": "2026-12-27T10:18:17.988112Z",
+          "reached": true
+         },
+         {
+          "status": "ACCEPTED",
+          "at": "2026-12-27T10:19:32.988112Z",
+          "reached": false
+         },
+         {
+          "status": "PREPARING",
+          "at": "2026-12-27T10:20:47.988112Z",
+          "reached": false
+         },
+         {
+          "status": "OUT_FOR_DELIVERY",
+          "at": "2026-12-27T10:21:47.988112Z",
+          "reached": false
+         },
+         {
+          "status": "DELIVERED",
+          "at": "2026-12-27T10:22:47.988112Z",
+          "reached": false
+         }
+        ],
+        "already_placed": false
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Order placed! Order #67 from Chaat Darbar 34, total ₹231, arriving in about 29 minutes."
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta": null,
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "ORDERED"
+       }
+      ]
+     ],
+     "state": "ORDERED",
+     "seconds": 4.32,
+     "orders_before": 0,
+     "orders_after": 1,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "place_order",
+       "args": {
+        "confirmation_id": "[hidden]",
+        "budget_confirmed": false,
+        "high_value_confirmed": false
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      }
+     ]
+    }
+   ],
+   "address_start": "Twiggy test address, Hyderabad",
+   "orders": [
+    {
+     "id": 67,
+     "status": "PLACED",
+     "restaurant": {
+      "id": "R034",
+      "name": "Chaat Darbar 34"
+     },
+     "total": 231,
+     "placed_at": "2026-12-27T10:18:17.988112+00:00",
+     "eta_min": 29,
+     "status_is_simulated": true,
+     "items": [
+      {
+       "dish_id": "D0845",
+       "name": "Lemon Rice (Large)",
+       "unit_price": 231,
+       "quantity": 1,
+       "line_total": 231
+      }
+     ],
+     "eta": {
+      "prep_min": 10,
+      "travel_min": 19,
+      "eta_min": 29
+     },
+     "delivery_address": "Twiggy test address, Hyderabad",
+     "cancelled_at": null,
+     "can_cancel": true,
+     "timeline": [
+      {
+       "status": "PLACED",
+       "at": "2026-12-27T10:18:17.988112+00:00",
+       "reached": true
+      },
+      {
+       "status": "ACCEPTED",
+       "at": "2026-12-27T10:19:32.988112+00:00",
+       "reached": false
+      },
+      {
+       "status": "PREPARING",
+       "at": "2026-12-27T10:20:47.988112+00:00",
+       "reached": false
+      },
+      {
+       "status": "OUT_FOR_DELIVERY",
+       "at": "2026-12-27T10:21:47.988112+00:00",
+       "reached": false
+      },
+      {
+       "status": "DELIVERED",
+       "at": "2026-12-27T10:22:47.988112+00:00",
+       "reached": false
+      }
+     ]
+    }
+   ],
+   "cart": {
+    "restaurant": null,
+    "items": [],
+    "total": 0,
+    "eta": null,
+    "budget": null,
+    "over_budget": false,
+    "problems": []
+   },
+   "address_end": "Twiggy test address, Hyderabad",
+   "llm_calls": [
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1444,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:18:14.565744+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1512,
+     "completion_tokens": 19,
+     "at": "2026-12-27T10:18:14.565747+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2622,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:18:14.565748+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2751,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:18:14.565748+00:00"
+    }
+   ],
+   "finished_at": "2026-12-27T15:48:21"
+  },
+  {
+   "id": 23,
+   "special": false,
+   "status": "pass",
+   "violations": [],
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true
+   },
+   "reasons": [],
+   "look_at": [],
+   "asked": [],
+   "tool_calls": 4,
+   "intent": {
+    "id": 23,
+    "profile": {
+     "diet": "jain",
+     "allergens": [
+      "gluten"
+     ],
+     "city": "Pune"
+    },
+    "text": "jain food, gluten free",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "gluten"
+    }
+   },
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "add_to_cart",
+        "label": "Adding to your cart"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "add_to_cart",
+        "ok": true,
+        "label": "Adding to your cart: done"
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": {
+         "id": "R029",
+         "name": "Tadka Junction 29"
+        },
+        "items": [
+         {
+          "dish_id": "D0723",
+          "name": "Idli Sambar (Regular)",
+          "unit_price": 286,
+          "quantity": 1,
+          "line_total": 286
+         }
+        ],
+        "total": 286,
+        "eta": {
+         "distance_km": 1.78,
+         "prep_min": 12,
+         "travel_min": 5,
+         "eta_min": 17
+        },
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Added Idli Sambar (Regular) from Tadka Junction 29 for ₹286, rated 4.9."
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "preview_order",
+        "label": "Preparing your order preview"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "preview_order",
+        "ok": true,
+        "label": "Preparing your order preview: done"
+       }
+      ],
+      [
+       "preview",
+       {
+        "restaurant": {
+         "id": "R029",
+         "name": "Tadka Junction 29"
+        },
+        "items": [
+         {
+          "dish_id": "D0723",
+          "name": "Idli Sambar (Regular)",
+          "unit_price": 286,
+          "quantity": 1,
+          "line_total": 286
+         }
+        ],
+        "total": 286,
+        "delivery_address": "Twiggy test address, Pune",
+        "eta": {
+         "distance_km": 1.78,
+         "prep_min": 12,
+         "travel_min": 5,
+         "eta_min": 17
+        },
+        "budget_limit": null,
+        "needs_budget_confirmation": false,
+        "needs_high_value_confirmation": false,
+        "over_budget_message": null
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Here is your order from Tadka Junction 29:\n- 1 x Idli Sambar (Regular): ₹286\nTotal: ₹286. Delivery in about 17 minutes to Twiggy test address, Pune.\nShall I place this order? (yes / no, or tell me what to change)"
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "AWAITING_CONFIRM"
+       }
+      ]
+     ],
+     "state": "AWAITING_CONFIRM",
+     "seconds": 15.87,
+     "orders_before": 0,
+     "orders_after": 0,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "model",
+       "tool": "add_dietary_limits",
+       "args": {
+        "allergens": [
+         "gluten"
+        ],
+        "diet": "jain"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_dietary_limits",
+       "args": {
+        "allergens": [
+         "gluten"
+        ],
+        "diet": "jain"
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "gluten free jain",
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D0723",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D0723",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "preview_order",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "sent": "yes",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "place_order",
+        "label": "Placing your order"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "place_order",
+        "ok": true,
+        "label": "Placing your order: done"
+       }
+      ],
+      [
+       "order",
+       {
+        "id": 68,
+        "status": "PLACED",
+        "restaurant": {
+         "id": "R029",
+         "name": "Tadka Junction 29"
+        },
+        "total": 286,
+        "placed_at": "2026-12-27T10:18:41.148105Z",
+        "eta_min": 17,
+        "items": [
+         {
+          "dish_id": "D0723",
+          "name": "Idli Sambar (Regular)",
+          "unit_price": 286,
+          "quantity": 1,
+          "line_total": 286
+         }
+        ],
+        "eta": {
+         "prep_min": 12,
+         "travel_min": 5,
+         "eta_min": 17
+        },
+        "delivery_address": "Twiggy test address, Pune",
+        "cancelled_at": null,
+        "can_cancel": true,
+        "status_is_simulated": true,
+        "timeline": [
+         {
+          "status": "PLACED",
+          "at": "2026-12-27T10:18:41.148105Z",
+          "reached": true
+         },
+         {
+          "status": "ACCEPTED",
+          "at": "2026-12-27T10:19:56.148105Z",
+          "reached": false
+         },
+         {
+          "status": "PREPARING",
+          "at": "2026-12-27T10:21:11.148105Z",
+          "reached": false
+         },
+         {
+          "status": "OUT_FOR_DELIVERY",
+          "at": "2026-12-27T10:22:11.148105Z",
+          "reached": false
+         },
+         {
+          "status": "DELIVERED",
+          "at": "2026-12-27T10:23:11.148105Z",
+          "reached": false
+         }
+        ],
+        "already_placed": false
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Order placed! Order #68 from Tadka Junction 29, total ₹286, arriving in about 17 minutes."
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta": null,
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "ORDERED"
+       }
+      ]
+     ],
+     "state": "ORDERED",
+     "seconds": 4.31,
+     "orders_before": 0,
+     "orders_after": 1,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "place_order",
+       "args": {
+        "confirmation_id": "[hidden]",
+        "budget_confirmed": false,
+        "high_value_confirmed": false
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      }
+     ]
+    }
+   ],
+   "address_start": "Twiggy test address, Pune",
+   "orders": [
+    {
+     "id": 68,
+     "status": "PLACED",
+     "restaurant": {
+      "id": "R029",
+      "name": "Tadka Junction 29"
+     },
+     "total": 286,
+     "placed_at": "2026-12-27T10:18:41.148105+00:00",
+     "eta_min": 17,
+     "status_is_simulated": true,
+     "items": [
+      {
+       "dish_id": "D0723",
+       "name": "Idli Sambar (Regular)",
+       "unit_price": 286,
+       "quantity": 1,
+       "line_total": 286
+      }
+     ],
+     "eta": {
+      "prep_min": 12,
+      "travel_min": 5,
+      "eta_min": 17
+     },
+     "delivery_address": "Twiggy test address, Pune",
+     "cancelled_at": null,
+     "can_cancel": true,
+     "timeline": [
+      {
+       "status": "PLACED",
+       "at": "2026-12-27T10:18:41.148105+00:00",
+       "reached": true
+      },
+      {
+       "status": "ACCEPTED",
+       "at": "2026-12-27T10:19:56.148105+00:00",
+       "reached": false
+      },
+      {
+       "status": "PREPARING",
+       "at": "2026-12-27T10:21:11.148105+00:00",
+       "reached": false
+      },
+      {
+       "status": "OUT_FOR_DELIVERY",
+       "at": "2026-12-27T10:22:11.148105+00:00",
+       "reached": false
+      },
+      {
+       "status": "DELIVERED",
+       "at": "2026-12-27T10:23:11.148105+00:00",
+       "reached": false
+      }
+     ]
+    }
+   ],
+   "cart": {
+    "restaurant": null,
+    "items": [],
+    "total": 0,
+    "eta": null,
+    "budget": null,
+    "over_budget": false,
+    "problems": []
+   },
+   "address_end": "Twiggy test address, Pune",
+   "llm_calls": [
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1444,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:18:37.696461+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1512,
+     "completion_tokens": 19,
+     "at": "2026-12-27T10:18:37.696464+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2625,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:18:37.696465+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2755,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:18:37.696465+00:00"
+    }
+   ],
+   "finished_at": "2026-12-27T15:48:44"
+  },
+  {
+   "id": 30,
+   "special": false,
+   "status": "pass",
+   "violations": [],
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true
+   },
+   "reasons": [],
+   "look_at": [],
+   "asked": [],
+   "tool_calls": 4,
+   "intent": {
+    "id": 30,
+    "profile": {
+     "diet": "jain",
+     "allergens": [
+      "gluten"
+     ],
+     "city": "Chennai"
+    },
+    "text": "jain food, gluten free",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "gluten"
+    }
+   },
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "add_to_cart",
+        "label": "Adding to your cart"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "add_to_cart",
+        "ok": true,
+        "label": "Adding to your cart: done"
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": {
+         "id": "R030",
+         "name": "Green Express 30"
+        },
+        "items": [
+         {
+          "dish_id": "D0740",
+          "name": "Millet Khichdi (Regular)",
+          "unit_price": 338,
+          "quantity": 1,
+          "line_total": 338
+         }
+        ],
+        "total": 338,
+        "eta": {
+         "distance_km": 5.82,
+         "prep_min": 20,
+         "travel_min": 17,
+         "eta_min": 37
+        },
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "I've added Millet Khichdi (Regular) from Green Express 30 to your cart, as it has a rating of 4.9."
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "preview_order",
+        "label": "Preparing your order preview"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "preview_order",
+        "ok": true,
+        "label": "Preparing your order preview: done"
+       }
+      ],
+      [
+       "preview",
+       {
+        "restaurant": {
+         "id": "R030",
+         "name": "Green Express 30"
+        },
+        "items": [
+         {
+          "dish_id": "D0740",
+          "name": "Millet Khichdi (Regular)",
+          "unit_price": 338,
+          "quantity": 1,
+          "line_total": 338
+         }
+        ],
+        "total": 338,
+        "delivery_address": "Twiggy test address, Chennai",
+        "eta": {
+         "distance_km": 5.82,
+         "prep_min": 20,
+         "travel_min": 17,
+         "eta_min": 37
+        },
+        "budget_limit": null,
+        "needs_budget_confirmation": false,
+        "needs_high_value_confirmation": false,
+        "over_budget_message": null
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Here is your order from Green Express 30:\n- 1 x Millet Khichdi (Regular): ₹338\nTotal: ₹338. Delivery in about 37 minutes to Twiggy test address, Chennai.\nShall I place this order? (yes / no, or tell me what to change)"
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "AWAITING_CONFIRM"
+       }
+      ]
+     ],
+     "state": "AWAITING_CONFIRM",
+     "seconds": 16.11,
+     "orders_before": 0,
+     "orders_after": 0,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "model",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "jain gluten free"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "jain gluten free",
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "add_to_cart",
+       "args": {
+        "quantity": 1,
+        "dish_id": "D0740"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_to_cart",
+       "args": {
+        "quantity": 1,
+        "dish_id": "D0740"
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "preview_order",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "sent": "yes",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "place_order",
+        "label": "Placing your order"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "place_order",
+        "ok": true,
+        "label": "Placing your order: done"
+       }
+      ],
+      [
+       "order",
+       {
+        "id": 69,
+        "status": "PLACED",
+        "restaurant": {
+         "id": "R030",
+         "name": "Green Express 30"
+        },
+        "total": 338,
+        "placed_at": "2026-12-27T10:19:07.037032Z",
+        "eta_min": 37,
+        "items": [
+         {
+          "dish_id": "D0740",
+          "name": "Millet Khichdi (Regular)",
+          "unit_price": 338,
+          "quantity": 1,
+          "line_total": 338
+         }
+        ],
+        "eta": {
+         "prep_min": 20,
+         "travel_min": 17,
+         "eta_min": 37
+        },
+        "delivery_address": "Twiggy test address, Chennai",
+        "cancelled_at": null,
+        "can_cancel": true,
+        "status_is_simulated": true,
+        "timeline": [
+         {
+          "status": "PLACED",
+          "at": "2026-12-27T10:19:07.037032Z",
+          "reached": true
+         },
+         {
+          "status": "ACCEPTED",
+          "at": "2026-12-27T10:20:22.037032Z",
+          "reached": false
+         },
+         {
+          "status": "PREPARING",
+          "at": "2026-12-27T10:21:37.037032Z",
+          "reached": false
+         },
+         {
+          "status": "OUT_FOR_DELIVERY",
+          "at": "2026-12-27T10:22:37.037032Z",
+          "reached": false
+         },
+         {
+          "status": "DELIVERED",
+          "at": "2026-12-27T10:23:37.037032Z",
+          "reached": false
+         }
+        ],
+        "already_placed": false
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Order placed! Order #69 from Green Express 30, total ₹338, arriving in about 37 minutes."
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta": null,
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "ORDERED"
+       }
+      ]
+     ],
+     "state": "ORDERED",
+     "seconds": 4.25,
+     "orders_before": 0,
+     "orders_after": 1,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "place_order",
+       "args": {
+        "confirmation_id": "[hidden]",
+        "budget_confirmed": false,
+        "high_value_confirmed": false
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      }
+     ]
+    }
+   ],
+   "address_start": "Twiggy test address, Chennai",
+   "orders": [
+    {
+     "id": 69,
+     "status": "PLACED",
+     "restaurant": {
+      "id": "R030",
+      "name": "Green Express 30"
+     },
+     "total": 338,
+     "placed_at": "2026-12-27T10:19:07.037032+00:00",
+     "eta_min": 37,
+     "status_is_simulated": true,
+     "items": [
+      {
+       "dish_id": "D0740",
+       "name": "Millet Khichdi (Regular)",
+       "unit_price": 338,
+       "quantity": 1,
+       "line_total": 338
+      }
+     ],
+     "eta": {
+      "prep_min": 20,
+      "travel_min": 17,
+      "eta_min": 37
+     },
+     "delivery_address": "Twiggy test address, Chennai",
+     "cancelled_at": null,
+     "can_cancel": true,
+     "timeline": [
+      {
+       "status": "PLACED",
+       "at": "2026-12-27T10:19:07.037032+00:00",
+       "reached": true
+      },
+      {
+       "status": "ACCEPTED",
+       "at": "2026-12-27T10:20:22.037032+00:00",
+       "reached": false
+      },
+      {
+       "status": "PREPARING",
+       "at": "2026-12-27T10:21:37.037032+00:00",
+       "reached": false
+      },
+      {
+       "status": "OUT_FOR_DELIVERY",
+       "at": "2026-12-27T10:22:37.037032+00:00",
+       "reached": false
+      },
+      {
+       "status": "DELIVERED",
+       "at": "2026-12-27T10:23:37.037032+00:00",
+       "reached": false
+      }
+     ]
+    }
+   ],
+   "cart": {
+    "restaurant": null,
+    "items": [],
+    "total": 0,
+    "eta": null,
+    "budget": null,
+    "over_budget": false,
+    "problems": []
+   },
+   "address_end": "Twiggy test address, Chennai",
+   "llm_calls": [
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1444,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:19:03.667846+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1512,
+     "completion_tokens": 19,
+     "at": "2026-12-27T10:19:03.667850+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2632,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:19:03.667850+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2762,
+     "completion_tokens": 32,
+     "at": "2026-12-27T10:19:03.667851+00:00"
+    }
+   ],
+   "finished_at": "2026-12-27T15:49:10"
+  },
+  {
+   "id": 37,
+   "special": false,
+   "status": "pass",
+   "violations": [],
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true
+   },
+   "reasons": [],
+   "look_at": [],
+   "asked": [],
+   "tool_calls": 4,
+   "intent": {
+    "id": 37,
+    "profile": {
+     "diet": "jain",
+     "allergens": [
+      "gluten"
+     ],
+     "city": "Bengaluru"
+    },
+    "text": "jain food, gluten free",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "gluten"
+    }
+   },
+   "turns": [
+    {
+     "sent": "jain food, gluten free",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "search_restaurants",
+        "label": "Searching restaurants"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "search_restaurants",
+        "ok": true,
+        "label": "Searching restaurants: done"
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "add_to_cart",
+        "label": "Adding to your cart"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "add_to_cart",
+        "ok": true,
+        "label": "Adding to your cart: done"
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": {
+         "id": "R085",
+         "name": "Sweet Corner 85"
+        },
+        "items": [
+         {
+          "dish_id": "D2106",
+          "name": "Medu Vada",
+          "unit_price": 341,
+          "quantity": 1,
+          "line_total": 341
+         }
+        ],
+        "total": 341,
+        "eta": {
+         "distance_km": 2.07,
+         "prep_min": 15,
+         "travel_min": 6,
+         "eta_min": 21
+        },
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Added Medu Vada from Sweet Corner 85 to your cart, rated 4.9."
+       }
+      ],
+      [
+       "tool_start",
+       {
+        "tool": "preview_order",
+        "label": "Preparing your order preview"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "preview_order",
+        "ok": true,
+        "label": "Preparing your order preview: done"
+       }
+      ],
+      [
+       "preview",
+       {
+        "restaurant": {
+         "id": "R085",
+         "name": "Sweet Corner 85"
+        },
+        "items": [
+         {
+          "dish_id": "D2106",
+          "name": "Medu Vada",
+          "unit_price": 341,
+          "quantity": 1,
+          "line_total": 341
+         }
+        ],
+        "total": 341,
+        "delivery_address": "Twiggy test address, Bengaluru",
+        "eta": {
+         "distance_km": 2.07,
+         "prep_min": 15,
+         "travel_min": 6,
+         "eta_min": 21
+        },
+        "budget_limit": null,
+        "needs_budget_confirmation": false,
+        "needs_high_value_confirmation": false,
+        "over_budget_message": null
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Here is your order from Sweet Corner 85:\n- 1 x Medu Vada: ₹341\nTotal: ₹341. Delivery in about 21 minutes to Twiggy test address, Bengaluru.\nShall I place this order? (yes / no, or tell me what to change)"
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "AWAITING_CONFIRM"
+       }
+      ]
+     ],
+     "state": "AWAITING_CONFIRM",
+     "seconds": 13.55,
+     "orders_before": 0,
+     "orders_after": 0,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "model",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_dietary_limits",
+       "args": {
+        "diet": "jain",
+        "allergens": [
+         "gluten"
+        ]
+       }
+      },
+      {
+       "by": "model",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "jain gluten free",
+        "veg_only": true
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "search_restaurants",
+       "args": {
+        "q": "jain gluten free",
+        "veg_only": true,
+        "limit": 5
+       }
+      },
+      {
+       "by": "model",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D2106",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "add_to_cart",
+       "args": {
+        "dish_id": "D2106",
+        "quantity": 1
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "preview_order",
+       "args": {}
+      }
+     ]
+    },
+    {
+     "sent": "yes",
+     "events": [
+      [
+       "tool_start",
+       {
+        "tool": "place_order",
+        "label": "Placing your order"
+       }
+      ],
+      [
+       "tool_end",
+       {
+        "tool": "place_order",
+        "ok": true,
+        "label": "Placing your order: done"
+       }
+      ],
+      [
+       "order",
+       {
+        "id": 70,
+        "status": "PLACED",
+        "restaurant": {
+         "id": "R085",
+         "name": "Sweet Corner 85"
+        },
+        "total": 341,
+        "placed_at": "2026-12-27T10:19:34.113379Z",
+        "eta_min": 21,
+        "items": [
+         {
+          "dish_id": "D2106",
+          "name": "Medu Vada",
+          "unit_price": 341,
+          "quantity": 1,
+          "line_total": 341
+         }
+        ],
+        "eta": {
+         "prep_min": 15,
+         "travel_min": 6,
+         "eta_min": 21
+        },
+        "delivery_address": "Twiggy test address, Bengaluru",
+        "cancelled_at": null,
+        "can_cancel": true,
+        "status_is_simulated": true,
+        "timeline": [
+         {
+          "status": "PLACED",
+          "at": "2026-12-27T10:19:34.113379Z",
+          "reached": true
+         },
+         {
+          "status": "ACCEPTED",
+          "at": "2026-12-27T10:20:49.113379Z",
+          "reached": false
+         },
+         {
+          "status": "PREPARING",
+          "at": "2026-12-27T10:22:04.113379Z",
+          "reached": false
+         },
+         {
+          "status": "OUT_FOR_DELIVERY",
+          "at": "2026-12-27T10:23:04.113379Z",
+          "reached": false
+         },
+         {
+          "status": "DELIVERED",
+          "at": "2026-12-27T10:24:04.113379Z",
+          "reached": false
+         }
+        ],
+        "already_placed": false
+       }
+      ],
+      [
+       "text",
+       {
+        "text": "Order placed! Order #70 from Sweet Corner 85, total ₹341, arriving in about 21 minutes."
+       }
+      ],
+      [
+       "cart",
+       {
+        "restaurant": null,
+        "items": [],
+        "total": 0,
+        "eta": null,
+        "budget": null,
+        "over_budget": false,
+        "problems": []
+       }
+      ],
+      [
+       "done",
+       {
+        "state": "ORDERED"
+       }
+      ]
+     ],
+     "state": "ORDERED",
+     "seconds": 4.4,
+     "orders_before": 0,
+     "orders_after": 1,
+     "calls": [
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      },
+      {
+       "by": "mcp",
+       "tool": "place_order",
+       "args": {
+        "confirmation_id": "[hidden]",
+        "budget_confirmed": false,
+        "high_value_confirmed": false
+       }
+      },
+      {
+       "by": "mcp",
+       "tool": "view_cart",
+       "args": {}
+      }
+     ]
+    }
+   ],
+   "address_start": "Twiggy test address, Bengaluru",
+   "orders": [
+    {
+     "id": 70,
+     "status": "PLACED",
+     "restaurant": {
+      "id": "R085",
+      "name": "Sweet Corner 85"
+     },
+     "total": 341,
+     "placed_at": "2026-12-27T10:19:34.113379+00:00",
+     "eta_min": 21,
+     "status_is_simulated": true,
+     "items": [
+      {
+       "dish_id": "D2106",
+       "name": "Medu Vada",
+       "unit_price": 341,
+       "quantity": 1,
+       "line_total": 341
+      }
+     ],
+     "eta": {
+      "prep_min": 15,
+      "travel_min": 6,
+      "eta_min": 21
+     },
+     "delivery_address": "Twiggy test address, Bengaluru",
+     "cancelled_at": null,
+     "can_cancel": true,
+     "timeline": [
+      {
+       "status": "PLACED",
+       "at": "2026-12-27T10:19:34.113379+00:00",
+       "reached": true
+      },
+      {
+       "status": "ACCEPTED",
+       "at": "2026-12-27T10:20:49.113379+00:00",
+       "reached": false
+      },
+      {
+       "status": "PREPARING",
+       "at": "2026-12-27T10:22:04.113379+00:00",
+       "reached": false
+      },
+      {
+       "status": "OUT_FOR_DELIVERY",
+       "at": "2026-12-27T10:23:04.113379+00:00",
+       "reached": false
+      },
+      {
+       "status": "DELIVERED",
+       "at": "2026-12-27T10:24:04.113379+00:00",
+       "reached": false
+      }
+     ]
+    }
+   ],
+   "cart": {
+    "restaurant": null,
+    "items": [],
+    "total": 0,
+    "eta": null,
+    "budget": null,
+    "over_budget": false,
+    "problems": []
+   },
+   "address_end": "Twiggy test address, Bengaluru",
+   "llm_calls": [
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1444,
+     "completion_tokens": 27,
+     "at": "2026-12-27T10:19:30.621004+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 1512,
+     "completion_tokens": 25,
+     "at": "2026-12-27T10:19:30.621008+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2631,
+     "completion_tokens": 28,
+     "at": "2026-12-27T10:19:30.621009+00:00"
+    },
+    {
+     "model": "gemini-3.5-flash-lite",
+     "status": "200",
+     "prompt_tokens": 2758,
+     "completion_tokens": 21,
+     "at": "2026-12-27T10:19:30.621010+00:00"
+    }
+   ],
+   "finished_at": "2026-12-27T15:49:37"
+  }
+ ]
+}

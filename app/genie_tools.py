@@ -103,14 +103,18 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
             ],
         }
         # The search lists only dishes that passed the safety check. Say so, when there is something listed.
-        if any(r["dishes"] for r in short["restaurants"]):
-            short["listed_dishes"] = ALL_SAFE
-            if short["blocked"]:  # so a reason such as "not Jain-friendly" cannot be read as being about this list
-                short["blocked"] = {
-                    "left_out_dish_count": short["blocked"]["dish_count"],
-                    "why_left_out": f"About left-out dishes only: {short['blocked']['reason']}",
-                }
-        return short
+        listed = [(d, r["name"]) for r in short["restaurants"] for d in r["dishes"]]
+        if not listed:
+            return {"result": "NOTHING FOUND", **short}
+        short["listed_dishes"] = ALL_SAFE
+        if short["blocked"]:  # only a count: the model repeated the reason as if it were about this list
+            short["blocked"] = {"left_out_dish_count": short["blocked"]["dish_count"]}
+        best, place = min(listed, key=lambda x: (-x[0]["rating"], x[0]["price"], x[0]["id"]))
+        return {
+            "result": f"FOUND {len(listed)} dishes that fit this user's diet and allergies",
+            "best_rated": {**best, "restaurant": place},
+            **short,
+        }
     if name == "get_menu":
         words = find.casefold().split()
         matching = [d for d in result["dishes"] if all(w in d["name"].casefold() for w in words)]
