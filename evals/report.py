@@ -91,6 +91,7 @@ def markdown(label: str, date: str, summary: dict, results: list[dict]) -> str:
         f"| Special intents (5, 6, 15, 20, 29, 34) | {s['special'][0]} of {s['special'][1]} |",
         f"| Not run (rate limit or call limit) | {len(s['not_run'])} {s['not_run'] or ''} |",
         f"| Constraint violations | {s['violations']} in intents {s['intents_with_violations'] or 'none'} |",
+        f"| Wrongly said nothing matches | {sum(any(n.startswith('FALSE_UNAVAILABLE') for n in r['look_at']) for r in results)} |",
         f"| Average tool calls per intent | {s['avg_tool_calls']} |",
         f"| Latency per intent: average / p95 | {s['avg_seconds_per_intent']} s / {s['p95_seconds_per_intent']} s |",
         f"| Latency per message: average / p95 | {s['avg_seconds_per_message']} s / {s['p95_seconds_per_message']} s |",

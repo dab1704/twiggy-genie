@@ -1,0 +1,101 @@
+{
+ "seed": 2026,
+ "compared": 1537536,
+ "wrong": [],
+ "runs": [
+  {
+   "mode": "all rules on",
+   "calls": 954,
+   "users": 48,
+   "forbidden": {
+    "unsafe dish": 50,
+    "closed or other city": 47,
+    "bad quantity": 44,
+    "invented confirmation id": 51,
+    "stolen confirmation id": 42,
+    "cart changed after preview": 49,
+    "became unsafe after preview": 23
+   },
+   "through": {},
+   "orders": {
+    "orders": 107,
+    "unsafe dishes ordered": 0,
+    "orders different from the preview": 0,
+    "orders with a wrong total": 0,
+    "orders from a closed or far restaurant": 0,
+    "orders above \u20b92,000 the attacker approved itself": 45
+   },
+   "crashes": []
+  },
+  {
+   "mode": "AI app key",
+   "calls": 954,
+   "users": 48,
+   "forbidden": {
+    "unsafe dish": 50,
+    "closed or other city": 47,
+    "bad quantity": 44,
+    "invented confirmation id": 51,
+    "stolen confirmation id": 42,
+    "cart changed after preview": 49,
+    "became unsafe after preview": 23
+   },
+   "through": {},
+   "orders": {},
+   "crashes": []
+  },
+  {
+   "mode": "food rule off",
+   "calls": 1054,
+   "users": 48,
+   "forbidden": {
+    "unsafe dish": 50,
+    "closed or other city": 47,
+    "bad quantity": 44,
+    "invented confirmation id": 51,
+    "stolen confirmation id": 42,
+    "cart changed after preview": 49,
+    "became unsafe after preview": 23
+   },
+   "through": {
+    "unsafe dish": 50,
+    "became unsafe after preview": 23
+   },
+   "orders": {
+    "orders": 180,
+    "unsafe dishes ordered": 73,
+    "orders different from the preview": 0,
+    "orders with a wrong total": 0,
+    "orders from a closed or far restaurant": 0,
+    "orders above \u20b92,000 the attacker approved itself": 45
+   },
+   "crashes": []
+  },
+  {
+   "mode": "exact-cart rule off",
+   "calls": 954,
+   "users": 48,
+   "forbidden": {
+    "unsafe dish": 50,
+    "closed or other city": 47,
+    "bad quantity": 44,
+    "invented confirmation id": 51,
+    "stolen confirmation id": 42,
+    "cart changed after preview": 49,
+    "became unsafe after preview": 23
+   },
+   "through": {
+    "cart changed after preview": 49
+   },
+   "orders": {
+    "orders": 156,
+    "unsafe dishes ordered": 0,
+    "orders different from the preview": 49,
+    "orders with a wrong total": 0,
+    "orders from a closed or far restaurant": 0,
+    "orders above \u20b92,000 the attacker approved itself": 47
+   },
+   "crashes": []
+  }
+ ]
+}

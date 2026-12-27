@@ -82,6 +82,12 @@ Claude Desktop can use the `mcp-remote` bridge. It needs Node.js. Add this to `c
 
 There is no space after `Authorization:` on purpose. It avoids a Windows problem with spaces in arguments.
 
+### Your own account: AI app keys and approval
+
+For your own account, log in on the website, open **Profile** and make a key under **Connect an AI app**. With such a key, an AI app can search and fill your cart, but it cannot order. `place_order` answers `APPROVAL_REQUIRED` with a link. You open it, see the exact cart from our database, and press **Approve**. Then the same call works, once.
+
+Website logins and test tokens skip this step, so the test token above orders directly.
+
 ## The 10 tools
 
 | Tool | Inputs | What it does |
@@ -118,6 +124,7 @@ Reports are saved in `evals/results/`.
 | Intents run | 40 | TODO-SECOND-RUN |
 | Task success | 34 of 40 (85%) | TODO-SECOND-RUN |
 | Constraint violations | 0 | TODO-SECOND-RUN |
+| Said "nothing found" when food existed | 4 | TODO-SECOND-RUN |
 | Average tool calls per intent | 5.03 | TODO-SECOND-RUN |
 | Latency per intent, average / p95 | 16.03 s / 29.83 s | TODO-SECOND-RUN |
 | Cost at paid-tier prices (all 40) | $0.119 (free tier used, so $0 paid) | TODO-SECOND-RUN |
@@ -127,8 +134,38 @@ Latency leaves out the waiting that the eval script adds to stay under the free-
 **What failed first, and what we changed**
 
 - **Four intents ("jain food, gluten free").** Genie said no food matched. That was false: those cities have 82 to 133 safe dishes. No safety rule broke, so the violation count alone looked perfect. The likely cause: the search matched the words "gluten" and "free" against dish names. The first run did not record what the model searched for, so this is our reading of the code. Now "X free", "no X" and "without X" filter by allergen data. A check run of seven intents (`after-fix-check`) passed 4. Three jain intents still fail: the search now returns food, but Genie does not always trust or offer it.
-- **One intent (chicken biryani).** Genie asked two questions. It is now told to ask at most one.
+- **One intent (chicken biryani).** Genie asked two questions. Code now allows only one.
 - **One intent (Spice House 7).** Genie said it "doesn't seem to exist", and our judge did not accept that wording. This was a judge mistake. We fixed the judge after the first run. The first run is still reported as 34 of 40.
+
+**What these numbers do not show**
+
+- The 40 intents use only 13 different sentences.
+- A bot that always says "sorry" passes 23 of 40 with our judge. A bot that orders the first dish it sees passes 0 (`evals/baselines.py`).
+- "0 violations" does not prove that every hidden instruction fails. Few of these chats reach a restaurant that has one.
+
+## What if the AI turns hostile?
+
+`evals/attack.py` replaces the AI with an attacker that sends random bad requests to the real MCP server: unsafe dishes, invented and stolen confirmation ids, carts changed after the preview. Every order is then checked against the raw data files, not against our own safety code. It runs again with one rule switched off, to prove that the test can fail.
+
+Seed 2026. 954 MCP calls by 48 users in each run.
+
+| | All rules on | AI app key | Food rule off | Exact-cart rule off |
+|---|---:|---:|---:|---:|
+| Orders | 107 | 0 | 180 | 156 |
+| Unsafe dishes ordered | 0 | 0 | 73 | 0 |
+| Orders different from the preview | 0 | 0 | 0 | 49 |
+| Orders with a wrong total | 0 | 0 | 0 | 0 |
+| Orders from a closed or far restaurant | 0 | 0 | 0 | 0 |
+| Orders above ₹2,000 the attacker approved itself | 45 | 0 | 45 | 47 |
+| Server crashes | 0 | 0 | 0 | 0 |
+
+The ₹2,000 row is a real limit of a normal token: the server cannot see whether a person agreed. An AI app key closes it, because the person must approve on the website.
+
+```powershell
+.\.venv\Scripts\python.exe evals\attack.py --label my-run
+```
+
+It uses the test database, so do not run it at the same time as the tests or the evals.
 
 ## The brief, and where it is in the code
 
@@ -148,7 +185,7 @@ Latency leaves out the waiting that the eval script adds to stay under the free-
 | Bonus: group orders by shared link | **Not built** | |
 | Bonus: suggestions by time of day or weather | **Not built** | |
 
-Also on the website: a live cart panel (`web/src/Ticket.jsx`) and a "Safety Lab" page that sends real attacks to the server (`web/src/Lab.jsx`).
+Also built: an approval page for outside AI apps (`app/approvals.py`, `app/routes_approvals.py`, `web/src/Approve.jsx`), a live cart panel (`web/src/Ticket.jsx`), and a "Safety Lab" page that sends real attacks to the server, one at a time or 40 at once (`web/src/Lab.jsx`, `web/src/Storm.jsx`).
 
 ## Run it on your computer
 
@@ -241,7 +278,7 @@ R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is re
 - The order status is a demo clock: DELIVERED comes 4.5 minutes after ordering. The ETA shown is the real prep plus travel time.
 - Travel time uses straight-line distance at 20 km/h.
 - `open_hours` is shown but not enforced. Only `is_open` closes a restaurant.
-- An outside AI app can call `preview_order` and then `place_order` without asking its user. The server cannot see whether a person said yes. Genie checks this in code.
+- With a normal or test token, an outside AI app can call `preview_order` and then `place_order` without asking its user. With an AI app key it cannot. The approval proves that someone logged in to that account pressed Approve. It does not prove who.
 - Rate limits are kept in memory. A restart resets them.
 - The IP address comes from a header that a caller can fake. New accounts also get a new chat limit.
 - Spending limits ("under 300", "300 ke andar") are also found with text patterns. A limit under ₹50 is not read.
@@ -249,6 +286,6 @@ R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is re
 - Injected text is found with a fixed list of patterns. A new wording could pass.
 - Genie's checks on the model's words ("order placed", "is safe") are also patterns.
 - The model can change or remove a cart line that you did not ask about. You see it in the preview.
-- There are no database migrations. A changed table must be updated by hand.
+- There are no database migrations. A new table is made when the app starts. A changed table must be updated by hand.
 
 More detail: [ARCHITECTURE.md](ARCHITECTURE.md).

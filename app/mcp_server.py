@@ -15,12 +15,13 @@ from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from pydantic import Field, StrictBool, StrictInt
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app import cart as cart_logic
-from app import catalog, checkout, dietary
+from app import approvals, catalog, checkout, dietary
 from app import orders as order_logic
 from app.auth import user_from_token
 from app.db import get_engine
@@ -40,13 +41,21 @@ def open_session() -> Session:
 
 # ---------- who is calling? ----------
 
+def find_caller(session: Session, raw_token: str):
+    """Returns (user, is_agent). A normal token works as always. An agent token belongs to an outside AI app."""
+    user = user_from_token(session, raw_token)
+    if user is not None:
+        return user, False
+    return approvals.user_from_agent_token(session, raw_token), True
+
+
 class TwiggyTokenVerifier:
     """Checks the bearer token with the same lookup the REST API uses. An unknown or expired token is refused."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
         def lookup() -> bool:
             with open_session() as session:
-                return user_from_token(session, token) is not None
+                return find_caller(session, token)[0] is not None
 
         if not await run_in_threadpool(lookup):
             return None
@@ -77,7 +86,7 @@ async def _run(work):
 
     def job():
         with open_session() as session:
-            user = user_from_token(session, raw_token)  # the user comes from the token, nothing else
+            user, session.info["is_agent"] = find_caller(session, raw_token)  # the user comes from the token, nothing else
             if user is None:
                 raise AppError("UNAUTHORIZED", "Missing, invalid or expired token")
             return work(session, user)
@@ -91,7 +100,13 @@ async def _run(work):
 
 # ---------- tools ----------
 
-@mcp.tool()
+# Labels for the AI app: which tools only read, and which ones to be careful with. They are hints, not protection.
+READS = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+CHANGES = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+CAREFUL = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False)
+ORDERS = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False)  # same id, same order
+
+@mcp.tool(annotations=READS)
 async def search_restaurants(
     q: Annotated[str | None, Field(max_length=100, description="Words to match in dish names or cuisine, e.g. 'paneer biryani'. 'spicy', 'veg', 'jain', 'gluten free' and 'no egg' work as filters")] = None,
     restaurant_name: Annotated[str | None, Field(max_length=100, description="Part of a restaurant name")] = None,
@@ -119,7 +134,7 @@ async def search_restaurants(
     return SearchOutput.model_validate(result)
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES)
 async def add_dietary_limits(
     allergens: Annotated[list[str] | None, Field(
         max_length=20, description="Allergies the user stated, e.g. ['peanut']. Not dislikes such as onion.")] = None,
@@ -137,7 +152,7 @@ async def add_dietary_limits(
     ))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READS)
 async def get_menu(
     restaurant_id: Annotated[str, Field(description="Restaurant id from search_restaurants, e.g. 'R001'")],
 ) -> MenuOutput:
@@ -150,7 +165,7 @@ async def get_menu(
     return MenuOutput.model_validate(await _run(lambda session, user: catalog.get_menu(session, user, restaurant_id)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES)
 async def add_to_cart(
     dish_id: Annotated[str, Field(description="Dish id from search_restaurants or get_menu, e.g. 'D0001'")],
     quantity: Annotated[Any, Field(
@@ -166,7 +181,7 @@ async def add_to_cart(
     return CartOutput.model_validate(await _run(lambda session, user: cart_logic.add_item(session, user, dish_id, quantity)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES)
 async def update_cart_item(
     dish_id: Annotated[str, Field(description="A dish id that is already in the cart")],
     quantity: Annotated[Any, Field(
@@ -181,13 +196,13 @@ async def update_cart_item(
     return CartOutput.model_validate(await _run(lambda session, user: cart_logic.set_quantity(session, user, dish_id, quantity)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READS)
 async def view_cart() -> CartOutput:
     """Show the user's cart: dishes, server-calculated total, ETA and any problems that would block an order."""
     return CartOutput.model_validate(await _run(lambda session, user: cart_logic.view_cart(session, user)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=CHANGES)
 async def preview_order(
     max_total: Annotated[StrictInt | None, Field(ge=1, description="Optional spending cap in rupees for this order")] = None,
 ) -> PreviewOutput:
@@ -199,7 +214,7 @@ async def preview_order(
     return PreviewOutput.model_validate(await _run(lambda session, user: checkout.preview_order(session, user, max_total)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=ORDERS)
 async def place_order(
     confirmation_id: Annotated[str, Field(description="The confirmation_id from the latest preview_order")],
     budget_confirmed: Annotated[StrictBool, Field(
@@ -211,13 +226,17 @@ async def place_order(
 
     It needs the confirmation_id from preview_order and refuses an unknown, expired, used-up or changed one.
     The same id sent twice returns the same order. Never set a confirmed flag unless the user said so.
+    If the answer is APPROVAL_REQUIRED, give the user the link in it, wait until they approved, then call this again.
     """
-    return PlacedOrderOutput.model_validate(await _run(
-        lambda session, user: checkout.place_order(session, user, confirmation_id, budget_confirmed, high_value_confirmed)
-    ))
+    def work(session, user):
+        if session.info["is_agent"]:  # an outside AI app cannot say "the user agreed": the person must approve
+            return approvals.place_order_for_agent(session, user, confirmation_id, URL)
+        return checkout.place_order(session, user, confirmation_id, budget_confirmed, high_value_confirmed)
+
+    return PlacedOrderOutput.model_validate(await _run(work))
 
 
-@mcp.tool()
+@mcp.tool(annotations=READS)
 async def track_order(
     order_id: Annotated[StrictInt, Field(description="The order id returned by place_order")],
 ) -> OrderOutput:
@@ -225,7 +244,7 @@ async def track_order(
     return OrderOutput.model_validate(await _run(lambda session, user: order_logic.get_order(session, user, order_id)))
 
 
-@mcp.tool()
+@mcp.tool(annotations=CAREFUL)
 async def cancel_order(
     order_id: Annotated[StrictInt, Field(description="The order id returned by place_order")],
 ) -> OrderOutput:

@@ -18,6 +18,7 @@ STATUS = {
     "CONFIRMATION_INVALID": 409,
     "CONFIRMATION_EXPIRED": 409,
     "CANNOT_CANCEL": 409,
+    "APPROVAL_REQUIRED": 409,  # an outside AI app must wait for the user to approve on our website
     "NOT_FOUND": 404,
     "UNAUTHORIZED": 401,
     "EMAIL_TAKEN": 409,

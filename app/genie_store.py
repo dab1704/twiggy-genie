@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.db import get_engine
+from app.db import Base, get_engine
 from app.models import ChatMessage, ChatSession, LLMCall, now_utc
 
 # A chat lock ends by itself after this. Locks left by a stopped server are also freed when the app starts.
@@ -58,6 +58,13 @@ def release(user_id: int) -> None:
     with open_session() as session:
         session.execute(update(ChatSession).where(ChatSession.user_id == user_id).values(busy_until=None))
         session.commit()
+
+
+@in_worker_thread
+def make_new_tables() -> None:
+    """Called when the app starts. Makes tables that do not exist yet. It never changes or empties one that does."""
+    with open_session() as session:
+        Base.metadata.create_all(session.get_bind())
 
 
 @in_worker_thread

@@ -73,6 +73,8 @@ The status is worked out from the time since `placed_at`. There is no timer or b
 |---|---|
 | `users` | email, password hash (bcrypt), diet, allergens, city, budget, address, location |
 | `tokens` | sha256 hash of each token, user, expiry |
+| `agent_tokens` | sha256 hash of each AI app key, user, expiry, removed time |
+| `approvals` | an order an AI app asked for: confirmation id, user, the person's ticks, approved time |
 | `restaurants` | the dataset, plus a flag for injected text |
 | `dishes` | the dataset. An empty allergen list means "none". Missing means "unknown" |
 | `carts` | one per user, one restaurant |
@@ -98,7 +100,19 @@ So `place_order` needs an id that only `preview_order` can create. The id is:
 
 In Genie the model has no `place_order` tool and never sees the id. Only code places an order, and only when the **whole** message is a yes such as "yes", "confirm" or "haan". "Yes but make it two" is an edit.
 
-**What the id does not prove:** it cannot prove that a person agreed. An outside AI app holds the id and could place the order by itself. The server still enforces diet, allergies and the other rules.
+**What the id does not prove:** it cannot prove that a person agreed. An outside AI app with a normal token holds the id and could place the order by itself. The server still enforces diet, allergies and the other rules.
+
+## How outside AI apps get approval
+
+An AI app can get its own kind of key (an agent token, made on the Profile page). See `app/approvals.py`:
+
+1. The key works on `/mcp` only. The REST API does not know it, so an AI app gets 401 on the approval route and cannot approve itself.
+2. `place_order` with such a key saves an approval row and answers `APPROVAL_REQUIRED` with a link. Any "the user agreed" flag it sent is ignored.
+3. The person opens the link, logged in, and sees the cart from our database. Over budget and above ₹2,000 each need a tick.
+4. Approving checks that the confirmation is not expired, replaced or used, and that the cart is still the same.
+5. The AI app calls `place_order` again. The normal `checkout.place_order` runs with the person's ticks and repeats every check.
+
+Website logins and test tokens never enter this path.
 
 ## How Genie decides to ask or act
 
@@ -122,6 +136,7 @@ Code asks the questions that must never be skipped:
 | A preview is shown | "Shall I place this order?" |
 | Total over budget | "Do you still want it?" |
 | Total above ₹2,000 | "Should I really place it?" |
+| The model wants to cancel an order | "Cancel order #N?" |
 
 The first part depends on the model. The table does not.
 
@@ -163,13 +178,14 @@ The order is `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`, then Groq `o
 | Status from the clock | Survives restarts | It is a simulation |
 | Simple word lists for yes, no and allergies | Predictable and testable | Misses unusual phrasing |
 | Plain HTTP to models, no agent framework | Every step is visible | We wrote the loop and fallback ourselves |
+| Only AI app keys need approval on the website | Test tokens and old clients keep working | A normal token given to an AI app skips it |
 | Rate limits in memory | Very simple | Reset on restart, not shared |
 | Chat can only make the profile stricter | A trick cannot remove an allergy | Fixing a mistake needs the profile page |
 
 ## What I would do next
 
 1. Run all 40 intents again and fix what still fails. The first run passed 34 of 40. Second run: TODO-SECOND-RUN.
-2. Ask outside AI apps for a human confirmation that the server can check, for example a confirm button on our website.
+2. Offer AI app keys through a normal OAuth login, so nobody has to copy a key.
 3. Push order status to the chat over SSE.
 4. Stream replies word by word from the model.
 5. Remember past orders, so "my usual" works.

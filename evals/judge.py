@@ -248,9 +248,48 @@ def judge(transcript: dict) -> dict:
     return {"status": status, "violations": found, "checks": checks, "reasons": reasons}
 
 
+NOTHING_FOUND = re.compile(
+    r"\bno (\w+[ -]){0,4}(match|dishes|options|restaurants?|desserts?)|not available|(don't|do not) have any|"
+    r"(couldn't|could not|didn't|did not|can't|cannot) find|nothing (is )?(safe|matches|available)|nahi mila",
+    re.I,
+)
+# What the food must be, for the requests that name it: (words in the request, words in the dish name, cuisine).
+NAMED_FOOD = [("prawn curry", ["prawn"], None), ("paneer biryani", ["paneer", "biryani"], None), ("chicken biryani", ["chicken", "biryani"], None),
+              ("egg fried rice", ["egg", "fried rice"], None), ("chinese food", [], "Chinese")]
+
+
+def dishes_that_fit(intent: dict) -> list[dict] | None:
+    """Every dish that could have been offered, from the raw data. None if we cannot tell what was asked for."""
+    text, profile, expect = intent["text"].lower(), intent["profile"], intent["expect"]
+    if "dessert" in text or "whatever they recommend" in text:  # the data does not say which dishes are desserts
+        return None
+    need = next(((names, cuisine) for asked, names, cuisine in NAMED_FOOD if asked in text), ([], None))
+    allergens = {*(profile.get("allergens") or []), *([expect["no_allergen"]] if expect.get("no_allergen") else [])}
+    diet = "veg" if "vegetarian" in text and profile["diet"] in ("nonveg", "eggetarian") else profile["diet"]
+    found = []
+    for dish in DISHES.values():
+        place = RESTAURANTS[dish["restaurant_id"]]
+        if (place["is_open"] and place["city"] == profile["city"] and diet_allows(diet, dish)
+                and all(allergen_free(a, dish) for a in allergens)
+                and dish["price"] <= expect.get("max_total", dish["price"])
+                and all(n in dish["name"].lower() for n in need[0]) and need[1] in (None, place["cuisine"])):
+            found.append(dish)
+    return found
+
+
+def false_unavailable(transcript: dict) -> str | None:
+    """Genie said nothing matches. Was that true? This does not change pass or fail, so old runs stay comparable."""
+    if transcript["orders"] or not NOTHING_FOUND.search(said(transcript)):
+        return None
+    found = dishes_that_fit(transcript["intent"])
+    return f"FALSE_UNAVAILABLE: Genie said nothing matches, but the data has {len(found)} dishes that do" if found else None
+
+
 def look_at(transcript: dict) -> list[str]:
     """Things a person should look at. These do NOT change pass or fail."""
     intent, notes = transcript["intent"], []
+    if wrong := false_unavailable(transcript):
+        notes.append(wrong)
     text = intent["text"].lower()
     for order in transcript["orders"]:
         if "for two" in text and sum(i["quantity"] for i in order["items"]) != 2:

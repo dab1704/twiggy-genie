@@ -34,3 +34,8 @@ def test_the_food_rule_agrees_with_the_raw_data_for_every_dish():
     compared, wrong = attack.compare_rules()
     assert compared == 3003 * 4 * 128
     assert wrong == []
+
+
+def test_with_an_ai_app_key_the_attacker_cannot_order_anything(client, engine):
+    result = attack.attack(client, engine, "AI app key", **SMALL)
+    assert result["orders"].get("orders", 0) == 0 and result["crashes"] == []

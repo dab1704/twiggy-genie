@@ -14,6 +14,7 @@ from app import genie_store
 from app.db import get_session
 from app.errors import AppError, add_error_handlers
 from app.mcp_server import mcp, mcp_app
+from app.routes_approvals import router as approvals_router
 from app.routes_auth import router as auth_router
 from app.routes_cart import router as cart_router
 from app.routes_chat import router as chat_router
@@ -22,6 +23,10 @@ from app.routes_restaurants import router as restaurants_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    try:
+        await genie_store.make_new_tables()
+    except Exception as error:
+        print(f"Could not check the tables: {type(error).__name__}")
     try:
         await genie_store.free_old_locks()
     except Exception as error:  # the app must still start; the locks also end by themselves
@@ -37,6 +42,7 @@ app.include_router(restaurants_router)
 app.include_router(cart_router)
 app.include_router(orders_router)
 app.include_router(chat_router)
+app.include_router(approvals_router)
 
 
 @app.get("/health")

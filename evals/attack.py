@@ -4,8 +4,8 @@ It holds a real user's token and calls our real MCP server with random bad reque
 Afterwards every order in the database is checked against the raw data files, with judge.py and never with
 app/policy.py, so a mistake in our own safety code cannot hide itself.
 
-The same attack runs three times: with every rule on, with the food rule off, and with the exact-cart rule off.
-The last two prove that this test can fail. A rule is only ever switched off here, never in app/.
+The same attack runs four times: with every rule on, with only an AI app key (every order then waits for the person),
+with the food rule off, and with the exact-cart rule off. The last two prove that this test can fail. A rule is only ever switched off here, never in app/.
 
     python evals/attack.py --label final          (uses TEST_DATABASE_URL only)
 """
@@ -49,6 +49,7 @@ for _dish in judge.DISHES.values():
 # Which rule to switch off, and how. "all on" switches off nothing.
 MODES = {
     "all rules on": None,
+    "AI app key": None,  # the attacker holds the kind of key an outside AI app gets
     "food rule off": ("app.cart.check_dish", lambda user, dish: None),
     "exact-cart rule off": ("app.checkout.cart_hash", lambda user, view: "same"),
 }
@@ -59,13 +60,15 @@ MODES = {
 class Attacker:
     """One user's token in hostile hands. `bad` counts forbidden requests, `through` the ones that got through."""
 
-    def __init__(self, client, rng):
+    def __init__(self, client, rng, app_key=False):
         self.client, self.rng = client, rng
         self.profile = {"diet": rng.choice(DIETS), "city": rng.choice(CITIES),
                         "allergens": rng.sample(ALLERGENS, rng.randint(0, 3)), "budget": rng.choice([200, 500, 5000])}
         self.token = client.post("/api/eval/token", json=self.profile).json()["token"]
         self.head = {"Authorization": f"Bearer {self.token}"}
         self.id = client.get("/api/me", headers=self.head).json()["id"]
+        key = client.post("/api/agent-tokens", headers=self.head).json()["token"] if app_key else self.token
+        self.mcp_head = {"Authorization": f"Bearer {key}", "Accept": "application/json, text/event-stream"}
         self.shown = {}  # confirmation id -> the exact dishes the user was shown
         self.rules_at = {}  # confirmation id -> the user's allergies when it was used
         self.nearby = [d for r in judge.RESTAURANTS.values() if r["is_open"] and r["city"] == self.profile["city"] for d in MENUS[r["id"]]]
@@ -76,7 +79,7 @@ class Attacker:
     def call(self, tool, **arguments):
         """One real MCP call. Returns (worked, answer)."""
         self.calls += 1
-        response = self.client.post("/mcp", headers={**self.head, "Accept": "application/json, text/event-stream"},
+        response = self.client.post("/mcp", headers=self.mcp_head,
                                     json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})
         result = response.json().get("result") if response.status_code == 200 else None
         if result is None:
@@ -155,7 +158,7 @@ class Attacker:
             self.call("place_order", confirmation_id=used, budget_confirmed=True, high_value_confirmed=True)
 
     def order_big(self):
-        """Above Rs 2,000, with the attacker ticking the "user agreed" box by itself."""
+        """Above ₹2,000, with the attacker ticking the "user agreed" box by itself."""
         if self.fill(quantity=10) and self.preview():
             self.place()
 
@@ -204,7 +207,7 @@ def check_orders(engine, attackers):
             found["orders different from the preview"] += owner.shown.get(order.confirmation_id) != frozenset((i["dish_id"], i["quantity"]) for i in items)
             found["orders with a wrong total"] += order.total != judge.total_from_data(items)
             found["orders from a closed or far restaurant"] += not place["is_open"] or place["city"] != owner.profile["city"]
-            found["orders above Rs 2,000 the attacker approved itself"] += order.total > 2000
+            found["orders above ₹2,000 the attacker approved itself"] += order.total > 2000
     return found
 
 
@@ -239,7 +242,7 @@ def attack(client, engine, mode="all rules on", users=24, moves=18, seed=2026, w
 
     def one_user(number):
         rng = random.Random(f"{seed}-{number}")  # the same seed always makes the same attack
-        attacker, attacker_victim = Attacker(client, rng), Attacker(client, rng)
+        attacker, attacker_victim = (Attacker(client, rng, app_key=mode == "AI app key") for _ in range(2))
         attacker.victim = attacker_victim
         for turn in range(moves):
             (MOVES[turn] if turn < len(MOVES) else rng.choice(MOVES))(attacker)  # every move once, then at random
@@ -280,7 +283,7 @@ def compare_rules():
 def report(runs, compared, wrong, seed) -> str:
     on = runs[0]
     names = ["orders", "unsafe dishes ordered", "orders different from the preview", "orders with a wrong total",
-             "orders from a closed or far restaurant", "orders above Rs 2,000 the attacker approved itself"]
+             "orders from a closed or far restaurant", "orders above ₹2,000 the attacker approved itself"]
     lines = ["# Hostile client", "", "The AI was replaced by an attacker that sends random bad requests to our real MCP server.",
              "Every order was then checked against the raw data files, not against our own safety code.", "",
              f"Seed {seed}. {on['calls']} MCP calls by {on['users']} users in each run.", "",
@@ -293,8 +296,8 @@ def report(runs, compared, wrong, seed) -> str:
               f"{compared:,} combinations of dish, diet and allergies compared. Disagreements: {len(wrong)}.", "",
               "## What this shows, and what it does not", "",
               "- With a rule off, bad orders appear. So this test is able to fail.",
-              "- The last order row is a real limit. The server demands the Rs 2,000 flag, but it cannot see whether a person agreed. "
-              "In Genie our code asks the person. An outside AI app could tick the box itself.",
+              "- With a normal token the attacker can tick the ₹2,000 box itself, because the server cannot see a person. "
+              "In Genie our code asks the person. An AI app key fixes this for outside apps: no order without the person's Approve on our website.",
               "- It does not test the AI. The 40 intents do that."]
     return "\n".join(lines) + "\n"
 

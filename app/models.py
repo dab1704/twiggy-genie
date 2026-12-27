@@ -138,6 +138,35 @@ class OrderItem(Base):
     quantity: Mapped[int] = mapped_column(Integer)
 
 
+# ---------- Outside AI apps ----------
+
+class AgentToken(Base):
+    """A key for an outside AI app. It works on /mcp only, and it can never approve an order."""
+
+    __tablename__ = "agent_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String, unique=True)  # never the token itself
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Approval(Base):
+    """One order an AI app asked for, waiting for the person's yes on our website."""
+
+    __tablename__ = "approvals"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)  # random, hard to guess
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("confirmations.id"), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    budget_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)  # ticked by the person
+    high_value_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)  # ticked by the person
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # ---------- Genie, the chat agent ----------
 
 class ChatSession(Base):

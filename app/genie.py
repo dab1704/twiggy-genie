@@ -31,6 +31,7 @@ PROMPT = """You are Genie, the food ordering assistant of Twiggy.
 - "for two" means quantity 2. "only one" means quantity 1.
 - Write money as ₹, never Rs.
 - To swap a dish: find the replacement first, then call swap_dish. Offer dishes from the cart's own restaurant first. "Less spicy" means a lower spice level than the dish being replaced.
+- When the user wants to cancel an order, call cancel_order. The app asks them first and cancels after their yes.
 - You cannot place orders. When the user wants to order, call preview_order. The app asks them and places it after their yes.
 - Never say a dish is safe, or an order is placed, unless a tool result says so.
 - If what the user asked for is not listed and "blocked" or "note" explains why, tell them the reason and offer a safe alternative.
@@ -355,6 +356,9 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         except ToolFailed as error:
             return {"error": f"{error.code}: {error.message}"}
 
+    if name == "cancel_order":
+        return await ask_before_cancelling(chat, args, done)
+
     find = args.pop("find", "") if name == "get_menu" else ""
     if name == "search_restaurants":
         args["limit"] = 5
@@ -372,12 +376,36 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
 
     short = shorten(name, result, str(find))
     done["checked_food"] = True
-    done["tracked"] = done["tracked"] or name in ("track_order", "cancel_order")
+    done["tracked"] = done["tracked"] or name == "track_order"
     found = seen_dishes(name, short)
     if found:
         chat.pool += found
         chat.data["dishes"] = found[:15]
     return short
+
+
+async def ask_before_cancelling(chat: Chat, args: dict, done: dict) -> dict:
+    """The model only asks for a cancel. Code shows which order, and cancels it after the user's own yes."""
+    try:
+        order = await chat.tool("track_order", {"order_id": args.get("order_id")}, show=False)
+    except ToolFailed as error:  # for example: not this user's order
+        return {"error": f"{error.code}: {error.message}"}
+    if not order["can_cancel"]:
+        return {"error": f"CANNOT_CANCEL: this order is {order['status']}, so it cannot be cancelled any more."}
+    chat.data["cancel"] = order["id"]
+    chat.ask(words.say(chat.lang, "cancel_sure", id=order["id"], restaurant=order["restaurant"]["name"]), ["yes", "no"])
+    done["asked"] = done["tracked"] = True
+    return {"ok": "The app asked the user."}
+
+
+async def cancel_now(chat: Chat, order_id: int) -> None:
+    """Called only by code, after a plain yes to "Cancel order #N?"."""
+    try:
+        order = await chat.tool("cancel_order", {"order_id": order_id})
+    except ToolFailed as error:  # the kitchen may have started while the user was thinking
+        chat.say(error.message)
+        return
+    chat.say(words.say(chat.lang, "cancelled", id=order["id"]))
 
 
 async def agent(chat: Chat, cart: dict, was_waiting: bool, switch: dict | None) -> None:
@@ -449,7 +477,16 @@ async def answer(chat: Chat) -> None:
     cart = await chat.tool("view_cart", {}, show=False)
     waiting = chat.state == "AWAITING_CONFIRM" and "confirm" in chat.data
     switch = chat.data.pop("switch", None)  # only the very next message can answer it
+    cancel_id = chat.data.pop("cancel", None)  # the same: a later "yes" can never cancel an order
     chat.asked_before = chat.data.get("asked", False)
+
+    wants_cancel = words.is_yes(chat.message) or words.says_cancel(chat.message)  # "cancel" is a yes to THIS question
+    if cancel_id and (wants_cancel or words.is_no(chat.message)):
+        if wants_cancel:
+            await cancel_now(chat, cancel_id)
+        else:
+            chat.say(words.say(chat.lang, "kept", id=cancel_id))
+        return
 
     if waiting and (words.is_yes(chat.message) or words.is_no(chat.message)):
         chat.data.pop("asked", None)  # this request is finished

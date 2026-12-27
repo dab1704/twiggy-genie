@@ -35,7 +35,7 @@ export default function Approve({ approvalId }) {
     <main className="page approve">
       <div className="lab-side"><h1>{title}</h1>{text && <p className="lead">{text}</p>}<Genie state={{ approved: "cheer", expired: "refused" }[ask?.status] || "idle"} /></div>
       <div>
-        {ask && (
+        {ask?.restaurant && (
           <section className="ticket" aria-label="The order to approve">
             <header><h2>{ask.restaurant.name}</h2><p>{waiting ? `Valid until ${time(ask.expires_at)}` : title}</p></header>
             <ul>{ask.items.map((i) => <li key={i.dish_id}><span className="name">{i.quantity} x {i.name}</span><span className="price">{i.line_total}</span></li>)}</ul>
