@@ -383,6 +383,15 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
     if name == "cancel_order":
         return await ask_before_cancelling(chat, args, done)
 
+    limit = chat.data.get("limit")
+    if limit and name in ("add_to_cart", "swap_dish"):  # a limit the user stated is a rule, not a reminder
+        dish_id, quantity = args.get("new_dish_id") or args.get("dish_id"), args.get("quantity")
+        quantity = quantity if type(quantity) is int and quantity > 0 else 1
+        dish = next((d for d in chat.pool + chat.data.get("dishes", []) if d["id"] == dish_id), None)
+        if dish and dish["price"] * quantity > limit and not chat.picked:
+            return {"error": f"OVER_LIMIT: {quantity} x {dish['name']} is ₹{dish['price'] * quantity}, above the user's limit of ₹{limit}. "
+                             "Nothing was added. Choose something within the limit. If nothing fits, tell the user so and add nothing."}
+
     if name == "add_to_cart" and chat.cart_was_empty and not chat.asked_before and not chat.picked and not done.get("changed"):
         quantity = args.get("quantity") if type(args.get("quantity")) is int else 1
         places = places_to_choose(chat.message, args.get("dish_id"), quantity, chat.pool, chat.data.get("limit"))
@@ -396,6 +405,8 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
     find = args.pop("find", "") if name == "get_menu" else ""
     if name == "search_restaurants":
         args["limit"] = 5
+        if limit:  # never even show the model a dish the user cannot have at this price
+            args["max_price"] = min(args["max_price"], limit) if type(args.get("max_price")) is int else limit
     try:
         result = await swap(chat, args) if name == "swap_dish" else await chat.tool(name, args)
     except ToolFailed as error:
@@ -409,6 +420,8 @@ async def run_one_tool(chat: Chat, name: str, arguments: str | None, done: dict)
         return {"error": f"{error.code}: {error.message}"}
 
     short = shorten(name, result, str(find))
+    if name == "search_restaurants" and limit:
+        short["price_limit"] = f"Only dishes up to ₹{limit} were searched, because the user set that limit. Only the user can raise it."
     done["best"] = short.get("best_rated") or done.get("best")
     done["changed"] = done.get("changed") or name in ("add_to_cart", "update_cart_item", "swap_dish")
     done["checked_food"] = True

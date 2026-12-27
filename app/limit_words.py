@@ -91,4 +91,6 @@ def find_spending_limit(message: str) -> int | None:
             amount = int(match.group(1).replace(",", ""))
             if _SMALLEST_LIMIT <= amount <= 1_000_000:
                 found.append((match.start(), amount))
-    return max(found)[1] if found else None  # the last one said wins
+    if found:
+        return max(found)[1]  # the last one said wins
+    return 0 if re.search(r"\b(add|get|order|take|want) (it|that|this) anyway\b|\bphir bhi (daal|kar|chahiye)", text) else None

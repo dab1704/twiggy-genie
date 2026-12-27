@@ -231,7 +231,7 @@ def main() -> None:
     engine = make_engine(url)
     seed(engine)  # the restaurants and dishes, as in the data files
     used, not_run_in_a_row = 0, 0
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:  # Windows can hold the log file a moment longer
         wait_log = os.path.join(folder, "waits.txt")
         Path(wait_log).write_text("", encoding="utf-8")
         tool_log = os.path.join(folder, "tools.jsonl")
