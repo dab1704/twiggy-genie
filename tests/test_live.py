@@ -121,3 +121,31 @@ def test_too_many_open_lines_are_refused(client, monkeypatch):
     user = new_user(client)
     monkeypatch.setattr(live, "MAX_LINES", 0)
     assert client.get("/api/orders/live", headers=user).status_code == 429
+
+
+def test_the_minutes_count_down_with_the_order(client, engine, monkeypatch):
+    user = new_user(client)
+    order_id = place(client, user)
+    clock = iter([10, 20, 100, 200, 260, 300])
+
+    async def time_passes(seconds):
+        started(engine, order_id, next(clock))
+
+    monkeypatch.setattr(live, "wait", time_passes)
+    shown = [d for n, d in events(client.get("/api/orders/live", headers=user)) if n == "order"]
+    left = [d["minutes_left"] for d in shown]
+    assert left[0] == shown[0]["eta_min"] and left[-1] == 0 and left == sorted(left, reverse=True) and len(set(left)) >= 5
+    assert all((d["minutes_left"] == 0) == (d["status"] == "DELIVERED") for d in shown)
+    assert len({d["eta_min"] for d in shown}) == 1  # the promise itself never changes
+
+
+def test_genie_knows_the_minutes_left(client, engine, model):
+    user = new_user(client)
+    order_id = place(client, user)
+    started(engine, order_id, 135)  # half way
+    order = client.get(f"/api/orders/{order_id}", headers=user).json()
+    assert 0 < order["minutes_left"] <= order["eta_min"] / 2 + 1
+    model.script = [use("track_order", order_id=order_id), text("Almost there.")]
+    chat(client, user, "where is my order?")
+    told = json.loads(model.requests[-1]["messages"][-1]["content"])
+    assert told["minutes_left"] == order["minutes_left"] and "eta_min" not in told

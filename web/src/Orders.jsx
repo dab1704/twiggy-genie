@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, watchOrders } from "./api.js";
 import { STAGES, rupees, time } from "./words.js";
 
-// Live tracking. The server keeps one line open and pushes every status change. The page never asks.
+// Live tracking. The server keeps one line open and pushes every status change and the minutes left. The page never asks.
 export default function Orders({ refresh, onCount, onMove }) {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
@@ -53,6 +53,7 @@ export default function Orders({ refresh, onCount, onMove }) {
               {o.timeline.map((s) => <li key={s.status} className={s.reached ? "done" : ""} aria-current={s.status === o.status ? "step" : undefined}>{STAGES[s.status]}</li>)}
             </ol>
           )}
+          {o.minutes_left > 0 && <p className="left">Arrives in about <b>{o.minutes_left} min</b></p>}
           {o.can_cancel && <button className="link" onClick={() => cancel(o.id)}>Cancel order</button>}
         </article>
       ))}

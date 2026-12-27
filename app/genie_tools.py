@@ -139,7 +139,7 @@ def shorten(name: str, result: dict, find: str = "") -> dict:
     if "status" in result:  # an order
         return {
             "order_id": result["id"], "status": result["status"], "total": result["total"],
-            "eta_min": result["eta_min"], "can_cancel": result["can_cancel"],
+            "minutes_left": result["minutes_left"], "can_cancel": result["can_cancel"],
             "status_is_simulated": result["status_is_simulated"],
         }
     return result

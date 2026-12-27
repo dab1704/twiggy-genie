@@ -60,12 +60,16 @@ def check_free_line(user_id: int) -> None:
         raise AppError("RATE_LIMITED", "Order tracking is already open in too many tabs.")
 
 
-def _changed_orders(user_id: int, seen: dict[int, str]) -> tuple[list[dict], bool]:
-    """(orders whose status is new since the last look, is anything still moving). One short database session."""
+def _now_showing(order: dict) -> tuple[str, int]:
+    return order["status"], order["minutes_left"]
+
+
+def _changed_orders(user_id: int, seen: dict[int, tuple[str, int]]) -> tuple[list[dict], bool]:
+    """(orders whose status or minutes changed since the last look, is anything still moving). One short database session."""
     with genie_store.open_session() as session:
         user = session.get(User, user_id)
         newest = orders.list_orders(session, user)["orders"][:NEWEST]
-        changed = [orders.get_order(session, user, o["id"]) for o in newest if seen.get(o["id"]) != o["status"]]
+        changed = [orders.get_order(session, user, o["id"]) for o in newest if seen.get(o["id"]) != _now_showing(o)]
     return changed, any(o["status"] not in OVER for o in newest)
 
 
@@ -75,8 +79,8 @@ def _next_change(order: dict) -> datetime | None:
 
 
 async def order_events(user_id: int):
-    """One "order" event for each order now, and one each time a status changes. Ends when nothing is moving."""
-    seen: dict[int, str] = {}
+    """One "order" event for each order now, and one each time its status or its minutes change. Ends when nothing is moving."""
+    seen: dict[int, tuple[str, int]] = {}
     next_at: dict[int, datetime | None] = {}
     waited = 0.0
     _open_lines[user_id] += 1
@@ -84,7 +88,7 @@ async def order_events(user_id: int):
         while waited < LONGEST_SECONDS:
             changed, moving = await run_in_threadpool(_changed_orders, user_id, seen)
             for order in sorted(changed, key=lambda o: STAGES.index(o["status"]) if o["status"] in STAGES else 0):
-                seen[order["id"]], next_at[order["id"]] = order["status"], _next_change(order)
+                seen[order["id"]], next_at[order["id"]] = _now_showing(order), _next_change(order)
                 yield sse("order", order)
             if not moving:
                 break

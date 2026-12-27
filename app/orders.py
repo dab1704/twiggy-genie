@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.errors import AppError
 from app.ids import is_order_id
 from app.models import Order, OrderItem, Restaurant, User
-from app.order_status import CAN_CANCEL, order_status, timeline
+from app.order_status import CAN_CANCEL, minutes_left, order_status, timeline
 
 
 def _fast_sim() -> bool:
@@ -32,6 +32,7 @@ def _summary(session: Session, order: Order, now: datetime) -> dict:
         "total": order.total,
         "placed_at": order.placed_at,
         "eta_min": order.eta_minutes,  # the real prep + travel time
+        "minutes_left": minutes_left(order.placed_at, now, order.eta_minutes, order.cancelled_at, _fast_sim()),
         "status_is_simulated": True,  # the status follows the demo clock in order_status.py
     }
 

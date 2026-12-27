@@ -2,6 +2,7 @@
 
 Everything here is a pure function: the same times in always give the same answer out.
 """
+import math
 from datetime import datetime, timedelta
 
 STAGES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
@@ -36,6 +37,24 @@ def order_status(
         if elapsed >= starts[stage]:
             status = stage
     return status
+
+
+def minutes_left(
+    placed_at: datetime,
+    now: datetime,
+    eta_min: int,
+    cancelled_at: datetime | None = None,
+    fast_sim: bool = False,
+) -> int:
+    """The ETA counted down on the same demo clock as the status, so both always agree.
+
+    It starts at the full ETA and reaches 0 exactly at DELIVERED. Before that it is at least 1.
+    """
+    whole = stage_starts(fast_sim)["DELIVERED"]
+    elapsed = max(0.0, (now - placed_at).total_seconds())
+    if cancelled_at is not None or elapsed >= whole:
+        return 0
+    return max(1, math.ceil(eta_min * (whole - elapsed) / whole))
 
 
 def timeline(

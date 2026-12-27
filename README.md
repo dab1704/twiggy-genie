@@ -288,7 +288,7 @@ R007, R023, R041, R058, R077, R096, R111, R118. All 8 are open. Their text is re
 
 ## Known limits
 
-- The order status is a demo clock: DELIVERED comes 4.5 minutes after ordering. The ETA shown is the real prep plus travel time.
+- The order status is a demo clock: DELIVERED comes 4.5 minutes after ordering. The ETA you see before and when you order is the real prep plus travel time. After that, the minutes left count down on the demo clock, so they go faster than real minutes.
 - Travel time uses straight-line distance at 20 km/h.
 - `open_hours` is shown but not enforced. Only `is_open` closes a restaurant.
 - With a normal or test token, an outside AI app can call `preview_order` and then `place_order` without asking its user. With an AI app key it cannot. The approval proves that someone logged in to that account pressed Approve. It does not prove who.

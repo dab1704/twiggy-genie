@@ -207,6 +207,7 @@ a { color: inherit; }
 
 /* Orders */
 .orders { display: grid; gap: 16px; background: var(--paper); color: var(--ink); padding: 20px; } .orders h2 { font-size: var(--t-lead); }
+.orders .left { font-variant-numeric: tabular-nums; }
 .orders article { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; justify-items: start; }
 .orders .head { width: 100%; display: flex; justify-content: space-between; gap: 12px; } .orders .link { color: var(--muted); font-size: var(--t-small); }
 .track { width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-size: var(--t-small); line-height: 1.25; color: var(--muted); }

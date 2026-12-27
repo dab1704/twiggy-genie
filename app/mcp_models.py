@@ -160,7 +160,8 @@ class OrderOutput(BaseModel):
     restaurant: RestaurantRef
     total: int
     placed_at: datetime
-    eta_min: int
+    eta_min: int = Field(description="Delivery time promised when the order was placed")
+    minutes_left: int = Field(description="Minutes until delivery now, on the demo clock. 0 when delivered or cancelled")
     items: list[Line]
     eta: OrderEta
     delivery_address: str

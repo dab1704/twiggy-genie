@@ -8,7 +8,7 @@ import Ticket from "./Ticket.jsx";
 import Orders from "./Orders.jsx";
 import { Decode, Focus } from "./Words.jsx";
 
-const NEWS = { ACCEPTED: "accepted your order", PREPARING: "is cooking your order", OUT_FOR_DELIVERY: "sent your order, it is on the way", DELIVERED: "delivered your order. Enjoy!" };
+const NEWS = { ACCEPTED: "accepted your order", PREPARING: "is cooking your order", OUT_FOR_DELIVERY: "sent your order", DELIVERED: "delivered your order. Enjoy!" };
 const IDEAS = ["Something spicy under ₹300", "Biryani for two", "Kuch meetha chahiye, 150 ke andar"];
 let nextId = 1;
 
@@ -121,7 +121,7 @@ export default function Order({ reloadMe, firstWords, onFirstWords }) {
   };
 
   // The server pushed a new status: it appears in the chat by itself.
-  const news = (order) => { if (NEWS[order.status]) setLog((old) => [...(old || []), { id: nextId++, who: "news", text: `${order.restaurant.name} ${NEWS[order.status]} (#${order.id})` }]); };
+  const news = (order) => { if (NEWS[order.status]) setLog((old) => [...(old || []), { id: nextId++, who: "news", text: `${order.restaurant.name} ${NEWS[order.status]}${order.minutes_left ? `, about ${order.minutes_left} min left` : ""}` }]); };
 
   const mic = () => {
     if (hearing) { hearing(); return; }
